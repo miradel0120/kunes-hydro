@@ -16,6 +16,22 @@ if ! docker compose version >/dev/null 2>&1; then
     apt-get update && apt-get install -y docker-compose-plugin
 fi
 
+echo "==> 配置 Docker 镜像加速（国内服务器拉取 Docker Hub 会超时）"
+if [ ! -f /etc/docker/daemon.json ]; then
+    mkdir -p /etc/docker
+    cat > /etc/docker/daemon.json <<EOF
+{
+  "registry-mirrors": ["https://docker.1panel.live", "https://docker.1ms.run", "https://docker.m.daocloud.io"],
+  "log-driver": "json-file",
+  "log-opts": {"max-size": "20m", "max-file": "3"}
+}
+EOF
+    systemctl restart docker || true
+    sleep 5
+else
+    echo "  已有 /etc/docker/daemon.json，跳过"
+fi
+
 echo "==> 准备环境变量"
 if [ ! -f .env ]; then
     cat > .env <<EOF
