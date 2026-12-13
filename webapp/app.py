@@ -530,27 +530,53 @@ def api_broker_test():
         return jsonify({"ok": False, "error": str(e)})
 
 
+@app.route("/api/broker/info")
+@login_required
+def api_broker_info():
+    """页面展示用：公网地址由请求 host 推断，端口与账号来自环境变量"""
+    host = (request.host or "").split(":")[0]
+    local = host in ("127.0.0.1", "localhost")
+    return jsonify({
+        "host": host,
+        "mqtt_port": int(os.getenv("MQTT_PORT", "1883")),
+        "ws_port": 8083,
+        "console": "http://%s:18083" % host,
+        "user": os.getenv("MQTT_USER", "center"),
+        "pass": os.getenv("MQTT_PASS", "Center@2026"),
+        "up_topic": "hydro/kunes/{站码}/data",
+        "down_topic": "hydro/kunes/{站码}/cmd",
+        "local": local,
+        "console_hint": "" if local else "腾讯云防火墙需放行 18083 才能打开；不放行时仅服务器内部可访问",
+    })
+
+
 @app.route("/api/broker/status")
 @login_required
 def api_broker_status():
+    import socket
     row = query("""select
                      (select count(*) from hydro.production where ts > now() - interval '24 hours') rows24,
-                     (select count(*) from hydro.reject_log where received_at > now() - interval '24 hours') drop24,
-                     (select max(ts) from hydro.bridge_heartbeat) hb""", one=True)
-    import socket
+                     (select count(*) from hydro.reject_log where received_at > now() - interval '24 hours') drop24""", one=True)
+    hb = None
+    try:
+        r2 = query("select max(ts) hb from hydro.bridge_heartbeat", one=True)
+        hb = r2["hb"] if r2 else None
+    except Exception:
+        hb = None
     broker_ok = False
     try:
-        s = socket.create_connection(("127.0.0.1", 1883), timeout=1.5)
-        s.close(); broker_ok = True
+        s = socket.create_connection((os.getenv("MQTT_HOST", "127.0.0.1"), int(os.getenv("MQTT_PORT", "1883"))), timeout=1.5)
+        s.close()
+        broker_ok = True
     except Exception:
         broker_ok = False
-    hb = row["hb"]
-    ingest_ok = bool(hb) and (datetime.now(CST) - hb).total_seconds() < 90
+    ingest_ok = bool(hb) and (datetime.now(CST) - hb).total_seconds() < 120
     return jsonify({
         "broker": broker_ok,
         "ingest_online": ingest_ok,
         "today_rows": row["rows24"],
         "today_drop": row["drop24"],
+        "mqtt_host": os.getenv("MQTT_HOST", "127.0.0.1"),
     })
 
 

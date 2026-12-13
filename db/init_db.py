@@ -7,7 +7,7 @@ import time
 import psycopg2
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FILES = ("01_schema.sql", "02_devices.sql", "03_app.sql", "04_web2.sql", "05_views.sql")
+FILES = ("01_schema.sql", "02_devices.sql", "03_app.sql", "04_web2.sql", "05_views.sql", "06_heartbeat.sql")
 DSN = os.getenv("PG_DSN", "")
 PARAMS = dict(
     host=os.getenv("PGHOST", "127.0.0.1"),
