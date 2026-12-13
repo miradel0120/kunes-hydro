@@ -45,6 +45,8 @@ HYDRO_APP_PASSWORD=Hydro@2026
 CENTER_PASSWORD=Center@2026
 EMQX_PASSWORD=Kunes@2026
 APP_SECRET=$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 32)
+QWEATHER_KEY=
+QWEATHER_HOST=
 EOF
     echo "已生成 .env（请妥善保存）"
 fi
