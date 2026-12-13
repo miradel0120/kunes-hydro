@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """初始化 Web 用户，并把历史 measurement 数据回填到 production（仅已注册测站）"""
 import hashlib
+import os
 import secrets
 
 import psycopg2
@@ -12,7 +13,10 @@ def hash_pwd(password, salt=None):
     return "pbkdf2$%s$%s" % (salt, dk.hex())
 
 
-DSN = "host=127.0.0.1 port=5432 dbname=hydro user=postgres password=Postgres@2026"
+DSN = os.getenv("PG_DSN") or "host=%s port=%s dbname=%s user=%s password=%s" % (
+    os.getenv("PGHOST", "127.0.0.1"), os.getenv("PGPORT", "5432"),
+    os.getenv("PGDATABASE", "hydro"), os.getenv("PGUSER", "postgres"),
+    os.getenv("PGPASSWORD", "Postgres@2026"))
 conn = psycopg2.connect(DSN)
 conn.autocommit = True
 cur = conn.cursor()

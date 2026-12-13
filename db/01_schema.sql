@@ -106,22 +106,7 @@ CREATE TABLE hydro.alarm (
 );
 
 -- ---------- 6. 视图 ----------
-CREATE OR REPLACE VIEW hydro.v_latest AS
-SELECT DISTINCT ON (m.station, m.element)
-       m.station, d.name, d.dev_type, m.element, e.name AS element_name,
-       m.value, e.unit, m.ts
-FROM hydro.production m
-JOIN hydro.device  d ON d.station = m.station
-JOIN hydro.element e ON e.code    = m.element
-ORDER BY m.station, m.element, m.ts DESC;
-
-CREATE OR REPLACE VIEW hydro.v_recent AS
-SELECT m.id, m.station, d.name, m.element, e.name AS element_name,
-       m.value, e.unit, m.ts, m.quality
-FROM hydro.production m
-JOIN hydro.device  d ON d.station = m.station
-JOIN hydro.element e ON e.code    = m.element
-ORDER BY m.id DESC;
+-- 视图在 05_views.sql 中创建（依赖 production 生产表，需在 03_app.sql 之后执行）
 
 -- ---------- 7. 应用账号 ----------
 DO $$
@@ -133,6 +118,5 @@ END $$;
 GRANT USAGE ON SCHEMA hydro TO hydro_app;
 GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA hydro TO hydro_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA hydro TO hydro_app;
-GRANT SELECT ON hydro.v_latest, hydro.v_recent TO hydro_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA hydro GRANT SELECT, INSERT, UPDATE ON TABLES TO hydro_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA hydro GRANT USAGE, SELECT ON SEQUENCES TO hydro_app;

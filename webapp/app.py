@@ -7,6 +7,7 @@ import json
 import mimetypes
 import os
 import secrets
+import sys
 from datetime import datetime, timedelta, timezone
 
 import psycopg2
@@ -14,9 +15,12 @@ import psycopg2.extras
 from flask import (Flask, Response, g, jsonify, redirect, render_template, request,
                    session, url_for)
 
-import qweather
 
 BASE = os.path.dirname(os.path.abspath(__file__))
+if BASE not in sys.path:
+    sys.path.insert(0, BASE)      # 保证 gunicorn 方式启动时也能 import qweather
+
+import qweather  # noqa: E402
 DSN = os.getenv("PG_DSN", "host=127.0.0.1 port=5432 dbname=hydro user=hydro_app password=Hydro@2026")
 CST = timezone(timedelta(hours=8))
 
@@ -31,6 +35,9 @@ def get_db():
     if "db" not in g:
         g.db = psycopg2.connect(DSN)
         g.db.autocommit = True
+        # 统一按北京时间显示（容器没装 tzdata 时 PG 会话默认是 UTC）
+        with g.db.cursor() as cur:
+            cur.execute("SET TIME ZONE 'Asia/Shanghai'")
     return g.db
 
 
