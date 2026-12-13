@@ -66,6 +66,22 @@
   <h3>干流流量过程 <small>近 24 小时（m³/s）</small></h3>
   <div class="chart" id="chart-flow" style="height:300px"></div>
 </div>
+
+<div class="card" style="margin-top:16px">
+  <h3>MQTT 数据通道 <small>实时报文 · <a href="/mqtt" style="color:#38f0d0">查看全部明细</a></small></h3>
+  <div class="grid" style="grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:12px">
+    <div class="w-item"><div class="w-name">在线连接</div><div class="w-val" id="mq-conn">-</div></div>
+    <div class="w-item"><div class="w-name">24h 报文</div><div class="w-val" id="mq-raw">-</div></div>
+    <div class="w-item"><div class="w-name">24h 入库</div><div class="w-val" id="mq-prod">-</div></div>
+    <div class="w-item"><div class="w-name">最近报文</div><div class="w-val" id="mq-last" style="font-size:15px">-</div></div>
+  </div>
+  <div class="table-wrap" style="max-height:190px;overflow:auto">
+    <table>
+      <thead><tr><th>接收时间</th><th>站码</th><th>主题</th><th>QoS</th><th>报文大小</th></tr></thead>
+      <tbody id="mq-recent"></tbody>
+    </table>
+  </div>
+</div>
 {% endblock %}
 
 {% block script %}
@@ -187,7 +203,23 @@ function renderStationWeather(w) {
   $('#wx-time').textContent = (w.station ? w.station + ' 站 · ' : '') + (w.time || '-');
 }
 
+async function loadMqttMini() {
+  try {
+    const d = await api('/api/mqtt/stats');
+    const e = d.emqx || {}, db = d.db || {};
+    $('#mq-conn').innerHTML = (e.ok ? e.connections : '-') + '<span class="unit">个</span>';
+    $('#mq-raw').innerHTML = db.raw24 + '<span class="unit">条</span>';
+    $('#mq-prod').innerHTML = db.prod24 + '<span class="unit">条</span>';
+    $('#mq-last').textContent = db.last_raw || '-';
+    renderRows($('#mq-recent'), (d.recent || []).slice(0, 6), [
+      r => r.recv, r => r.station, r => r.topic, r => r.qos, r => r.size + ' B'
+    ]);
+  } catch (e) {}
+}
+
 loadSummary(); loadRain(); loadFlow(); loadWeather();
-setInterval(() => { loadSummary(); loadRain(); loadFlow(); loadWeather(); }, 15000);
+loadMqttMini();
+setInterval(loadMqttMini, 10000);
+setInterval(() => { loadSummary(); loadFlow(); }, 15000);
 </script>
 {% endblock %}

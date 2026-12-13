@@ -41,6 +41,15 @@ def get_db():
     return g.db
 
 
+@app.after_request
+def _no_cache_html(resp):
+    """HTML 页面不缓存，避免改动后浏览器还显示旧版"""
+    if resp.mimetype == "text/html":
+        resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        resp.headers["Pragma"] = "no-cache"
+    return resp
+
+
 @app.teardown_appcontext
 def close_db(exc):
     db = g.pop("db", None)
@@ -530,27 +539,184 @@ def api_broker_test():
         return jsonify({"ok": False, "error": str(e)})
 
 
+_emqx_cache = {"token": None, "ts": 0}
+
+
+def _emqx_token():
+    """登录 EMQX 控制台拿 JWT（缓存 50 分钟）"""
+    import time as _t
+    import urllib.request as _u
+    if _emqx_cache["token"] and _t.time() - _emqx_cache["ts"] < 1200:
+        return _emqx_cache["token"]
+    host = os.getenv("EMQX_HOST", "emqx")
+    port = os.getenv("EMQX_API_PORT", "18083")
+    body = json.dumps({"username": os.getenv("EMQX_USER", "admin"),
+                       "password": os.getenv("EMQX_PASS", "Kunes@2026")}).encode()
+    req = _u.Request("http://%s:%s/api/v5/login" % (host, port), data=body,
+                     headers={"Content-Type": "application/json"})
+    with _u.urlopen(req, timeout=4) as r:
+        tok = json.loads(r.read().decode()).get("token")
+    _emqx_cache["token"], _emqx_cache["ts"] = tok, _t.time()
+    return tok
+
+
+def _emqx_get(path):
+    """带重试的 EMQX API GET（token 过期自动重登，网络抖动重试 3 次）"""
+    import time as _t
+    import urllib.request as _u
+    import urllib.error as _ue
+    host = os.getenv("EMQX_HOST", "emqx")
+    port = os.getenv("EMQX_API_PORT", "18083")
+    url = "http://%s:%s/api/v5%s" % (host, port, path)
+    last = None
+    for attempt in range(3):
+        tok = _emqx_token()
+        try:
+            with _u.urlopen(_u.Request(url, headers={"Authorization": "Bearer " + tok}), timeout=6) as r:
+                return json.loads(r.read().decode())
+        except _ue.HTTPError as e:
+            last = "HTTP %s" % e.code
+            if e.code == 401:
+                _emqx_cache["token"] = None
+                continue
+        except Exception as e:
+            last = str(e)
+        _t.sleep(0.4)
+    raise RuntimeError(last or "EMQX API 不可用")
+
+
+def _emqx_stats():
+    """EMQX 节点统计（连接数/主题数）+ 累计收发指标（messages.* 在 /metrics）"""
+    try:
+        nodes = _emqx_get("/stats")
+        if not nodes:
+            raise RuntimeError("EMQX /stats 返回空")
+        def total(key):
+            return int(sum(n.get(key, 0) or 0 for n in nodes))
+        out = {
+            "ok": True,
+            "connections": total("connections.count"),
+            "sessions": total("sessions.count"),
+            "topics": total("topics.count"),
+            "subscriptions": total("subscriptions.count"),
+            "msg_received": 0, "msg_sent": 0, "msg_dropped": 0, "bytes_received": 0,
+        }
+        try:
+            met = _emqx_get("/metrics") or []
+            def m(key):
+                return int(sum(n.get(key, 0) or 0 for n in met))
+            out["msg_received"] = m("messages.received")
+            out["msg_sent"] = m("messages.sent")
+            out["msg_dropped"] = m("messages.dropped")
+            out["bytes_received"] = m("bytes.received")
+        except Exception:
+            pass
+        return out
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+
+
+@app.route("/api/mqtt/stats")
+@login_required
+def api_mqtt_stats():
+    """MQTT 数据总览：EMQX 实时计数 + 库内报文统计"""
+    db = query("""select
+        (select count(*) from hydro.raw_message where received_at > now() - interval '24 hours') raw24,
+        (select count(*) from hydro.production   where ts       > now() - interval '24 hours') prod24,
+        (select count(*) from hydro.reject_log   where received_at > now() - interval '24 hours') drop24,
+        (select count(distinct station) from hydro.raw_message where received_at > now() - interval '24 hours') stations24,
+        (select count(*) from hydro.raw_message) raw_all,
+        (select max(received_at) from hydro.raw_message) last_raw""", one=True)
+
+    # 近 2 小时、每 10 分钟一格的报文量
+    buckets = query("""select to_char(date_trunc('hour', received_at) + floor(extract(minute from received_at)/10)*interval '10 min', 'HH24:MI') t,
+                              count(*) n
+                       from hydro.raw_message
+                       where received_at > now() - interval '2 hours'
+                       group by 1 order by 1""")
+    got = {b["t"]: int(b["n"]) for b in buckets}
+    # 补齐近 2 小时的 12 个 10 分钟格子，没有报文的补 0，曲线才连续
+    base = datetime.now(CST).replace(second=0, microsecond=0)
+    base = base.replace(minute=base.minute - base.minute % 10)
+    rate = []
+    for i in range(11, -1, -1):
+        t = base - timedelta(minutes=10 * i)
+        key = t.strftime("%H:%M")
+        rate.append({"station": key, "value": got.get(key, 0)})
+
+    topics = query("""select topic, count(*) n, count(distinct station) s
+                      from hydro.raw_message
+                      where received_at > now() - interval '24 hours'
+                      group by topic order by n desc limit 12""")
+
+    recent = query("""select station, topic, qos, seq, msg_time, received_at,
+                             length(payload::text) size
+                      from hydro.raw_message order by id desc limit 20""")
+
+    emqx = _emqx_stats()
+    return jsonify({
+        "emqx": emqx,
+        "db": {
+            "raw24": int(db["raw24"]), "prod24": int(db["prod24"]), "drop24": int(db["drop24"]),
+            "stations24": int(db["stations24"]), "raw_all": int(db["raw_all"]),
+            "last_raw": db["last_raw"].strftime("%m-%d %H:%M:%S") if db["last_raw"] else "-",
+        },
+        "rate": rate,
+        "topics": [{"topic": t["topic"], "n": int(t["n"]), "stations": int(t["s"])} for t in topics],
+        "recent": [{"station": r["station"], "topic": r["topic"], "qos": r["qos"], "seq": r["seq"],
+                    "time": r["msg_time"].strftime("%m-%d %H:%M:%S") if r["msg_time"] else "-",
+                    "recv": r["received_at"].strftime("%m-%d %H:%M:%S"),
+                    "size": int(r["size"] or 0)} for r in recent],
+    })
+
+
+@app.route("/api/broker/info")
+@login_required
+def api_broker_info():
+    """页面展示用：公网地址由请求 host 推断，端口与账号来自环境变量"""
+    host = (request.host or "").split(":")[0]
+    local = host in ("127.0.0.1", "localhost")
+    return jsonify({
+        "host": host,
+        "mqtt_port": int(os.getenv("MQTT_PORT", "1883")),
+        "ws_port": 8083,
+        "console": "http://%s:18083" % host,
+        "user": os.getenv("MQTT_USER", "center"),
+        "pass": os.getenv("MQTT_PASS", "Center@2026"),
+        "up_topic": "hydro/kunes/{站码}/data",
+        "down_topic": "hydro/kunes/{站码}/cmd",
+        "local": local,
+        "console_hint": "" if local else "腾讯云防火墙需放行 18083 才能打开；不放行时仅服务器内部可访问",
+    })
+
+
 @app.route("/api/broker/status")
 @login_required
 def api_broker_status():
+    import socket
     row = query("""select
                      (select count(*) from hydro.production where ts > now() - interval '24 hours') rows24,
-                     (select count(*) from hydro.reject_log where received_at > now() - interval '24 hours') drop24,
-                     (select max(ts) from hydro.bridge_heartbeat) hb""", one=True)
-    import socket
+                     (select count(*) from hydro.reject_log where received_at > now() - interval '24 hours') drop24""", one=True)
+    hb = None
+    try:
+        r2 = query("select max(ts) hb from hydro.bridge_heartbeat", one=True)
+        hb = r2["hb"] if r2 else None
+    except Exception:
+        hb = None
     broker_ok = False
     try:
-        s = socket.create_connection(("127.0.0.1", 1883), timeout=1.5)
-        s.close(); broker_ok = True
+        s = socket.create_connection((os.getenv("MQTT_HOST", "127.0.0.1"), int(os.getenv("MQTT_PORT", "1883"))), timeout=1.5)
+        s.close()
+        broker_ok = True
     except Exception:
         broker_ok = False
-    hb = row["hb"]
-    ingest_ok = bool(hb) and (datetime.now(CST) - hb).total_seconds() < 90
+    ingest_ok = bool(hb) and (datetime.now(CST) - hb).total_seconds() < 120
     return jsonify({
         "broker": broker_ok,
         "ingest_online": ingest_ok,
         "today_rows": row["rows24"],
         "today_drop": row["drop24"],
+        "mqtt_host": os.getenv("MQTT_HOST", "127.0.0.1"),
     })
 
 

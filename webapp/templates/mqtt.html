@@ -1,64 +1,166 @@
 {% extends "base.html" %}
-{% block title %}MQTT 服务 · 巩乃斯河水文测报{% endblock %}
-{% block crumb %}MQTT 服务{% endblock %}
+{% block title %}MQTT 数据 · 巩乃斯河水文测报{% endblock %}
+{% block crumb %}MQTT 数据{% endblock %}
 {% block content %}
-<div class="grid" style="grid-template-columns:1.1fr 1fr">
+<div class="grid kpis5">
   <div class="card">
-    <h3>Broker 连接参数 <small>EMQX 5.8</small></h3>
-    <div class="form-row" style="grid-template-columns:1fr 1fr">
-      <div><label>地址</label><input value="127.0.0.1" readonly></div>
-      <div><label>端口（TCP）</label><input value="1883" readonly></div>
-      <div><label>WebSocket 端口</label><input value="8083" readonly></div>
-      <div><label>管理台</label><input value="http://127.0.0.1:18083" readonly></div>
-      <div><label>中心账号</label><input value="center" readonly></div>
-      <div><label>中心密码</label><input value="Center@2026" readonly></div>
-      <div><label>上行主题</label><input value="hydro/kunes/{站码}/data" readonly></div>
-      <div><label>下行主题</label><input value="hydro/kunes/{站码}/cmd" readonly></div>
-    </div>
-    <div class="row-actions">
-      <button id="test-btn" style="width:140px">测试连接</button>
-      <a href="http://127.0.0.1:18083" target="_blank"><button class="ghost" style="width:170px">打开 EMQX 管理台</button></a>
-      <span class="badge" id="test-msg"></span>
-    </div>
+    <div class="k-label">在线连接</div>
+    <div class="k-val" id="m-conn">-</div>
+    <div class="k-sub">MQTT 客户端（入库 + 模拟器）</div>
   </div>
-
   <div class="card">
-    <h3>运行状态 <small>实时</small></h3>
+    <div class="k-label">活跃主题</div>
+    <div class="k-val" id="m-topics">-</div>
+    <div class="k-sub">订阅 <span id="m-subs">-</span> 个</div>
+  </div>
+  <div class="card">
+    <div class="k-label">24h 报文</div>
+    <div class="k-val" id="m-raw">-</div>
+    <div class="k-sub">涉及 <span id="m-st">-</span> 个测站</div>
+  </div>
+  <div class="card">
+    <div class="k-label">24h 入库</div>
+    <div class="k-val" id="m-prod">-</div>
+    <div class="k-sub">丢弃 <span id="m-drop">-</span> 条</div>
+  </div>
+  <div class="card">
+    <div class="k-label">累计报文</div>
+    <div class="k-val" id="m-all">-</div>
+    <div class="k-sub">最近一条 <span id="m-last">-</span></div>
+  </div>
+</div>
+
+<div class="grid charts" style="margin-top:14px">
+  <div class="card">
+    <h3>报文速率 <small>近 2 小时 · 每 10 分钟（条）</small></h3>
+    <div class="chart" id="m-rate" style="height:250px"></div>
+  </div>
+  <div class="card">
+    <h3>通道状态</h3>
     <div class="weather">
-      <div class="w-item"><div class="w-name">Broker</div><div class="w-val" id="st-broker">-</div></div>
-      <div class="w-item"><div class="w-name">订阅连接</div><div class="w-val" id="st-ingest">-</div></div>
-      <div class="w-item"><div class="w-name">今日入库</div><div class="w-val" id="st-rows">-</div></div>
-      <div class="w-item"><div class="w-name">丢弃（未注册）</div><div class="w-val" id="st-drop">-</div></div>
+      <div class="w-item"><div class="w-name">Broker 端口</div><div class="w-val" id="s-broker">-</div>
+        <div class="w-sub" style="font-size:11px;color:#6f96b3">MQTT 1883 可达</div></div>
+      <div class="w-item"><div class="w-name">管理接口</div><div class="w-val" id="s-api">-</div>
+        <div class="w-sub" style="font-size:11px;color:#6f96b3">EMQX REST API</div></div>
+      <div class="w-item"><div class="w-name">入库链路</div><div class="w-val" id="s-ingest">-</div>
+        <div class="w-sub" style="font-size:11px;color:#6f96b3">心跳 90 s 内</div></div>
+      <div class="w-item"><div class="w-name">在线测站</div><div class="w-val" id="s-stations">-</div>
+        <div class="w-sub" style="font-size:11px;color:#6f96b3">1 小时内上报</div></div>
+      <div class="w-item"><div class="w-name">累计接收</div><div class="w-val" id="s-in">-</div>
+        <div class="w-sub" style="font-size:11px;color:#6f96b3">EMQX 启动以来</div></div>
+      <div class="w-item"><div class="w-name">累计发送</div><div class="w-val" id="s-out">-</div>
+        <div class="w-sub" style="font-size:11px;color:#6f96b3">含丢弃 <span id="s-drop">-</span> 条</div></div>
     </div>
-    <div class="badge" style="margin-top:10px">
-      MQTTX 用上面的地址、账号即可发布测试报文；未注册测站的报文会被直接丢弃并记入 reject_log。
+    <div class="badge" style="margin-top:10px;line-height:1.9">
+      报文统一格式：<code>{"ver","station","type","time","seq","data":{...},"battery","signal"}</code><br>
+      上行主题 <code>hydro/kunes/{站码}/data</code>，未注册站码的报文直接丢弃并记入 <code>reject_log</code>。
     </div>
   </div>
 </div>
 
-<div class="card" style="margin-top:16px">
-  <h3>EMQX 管理台 <small>若浏览器拦截嵌入，请点右上角“打开管理台”</small></h3>
-  <iframe src="http://127.0.0.1:18083" style="width:100%;height:640px;border:1px solid var(--line);border-radius:12px;background:#02101d"></iframe>
+<div class="card" style="margin-top:14px">
+  <h3>主题分布 <small>近 24 小时</small></h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>主题</th><th>报文数</th><th>测站数</th></tr></thead>
+      <tbody id="m-topic-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card" style="margin-top:14px">
+  <h3>最近 20 条报文 <small>实时滚动</small></h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>接收时间</th><th>站码</th><th>主题</th><th>QoS</th><th>序号</th><th>观测时间</th><th>报文大小</th></tr></thead>
+      <tbody id="m-raw-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card" style="margin-top:14px">
+  <h3>连接参数 <small>给外部设备 / MQTTX 用</small></h3>
+  <div class="form-row" style="grid-template-columns:repeat(4,1fr)">
+    <div><label>地址</label><input id="b-host" readonly></div>
+    <div><label>端口</label><input id="b-port" readonly></div>
+    <div><label>账号</label><input id="b-user" readonly></div>
+    <div><label>密码</label><input id="b-pass" readonly></div>
+  </div>
+  <div class="badge" id="host-note" style="margin-top:10px;display:none"></div>
 </div>
 {% endblock %}
 
 {% block script %}
 <script>
-async function testBroker() {
-  $('#test-msg').textContent = '测试中…';
-  const r = await api('/api/broker/test');
-  $('#test-msg').textContent = r.ok ? '连接成功（' + r.latency + ' ms）' : ('失败：' + r.error);
-  $('#test-msg').style.color = r.ok ? '#38f0d0' : '#ff5470';
+async function loadMqtt() {
+  const d = await api('/api/mqtt/stats');
+  const e = d.emqx || {}, db = d.db || {};
+  if (e.ok) {
+    $('#m-conn').textContent = e.connections;
+    $('#m-topics').textContent = e.topics;
+    $('#m-subs').textContent = e.subscriptions;
+    $('#s-in').innerHTML = e.msg_received + '<span class="unit">条</span>';
+    $('#s-out').innerHTML = e.msg_sent + '<span class="unit">条</span>';
+    $('#s-api').textContent = '正常';
+    $('#s-api').style.color = '#38f0d0';
+    $('#s-drop').textContent = e.msg_dropped;
+  } else {
+    $('#s-api').textContent = '异常';
+    $('#s-api').style.color = '#ffb020';
+    const sub = document.querySelector('#s-api + .w-sub');
+    if (sub) sub.textContent = e.error ? ('重试中：' + e.error) : '重试中';
+    setTimeout(loadMqtt, 3000);
+  }
+  $('#m-raw').textContent = db.raw24;
+  $('#m-prod').textContent = db.prod24;
+  $('#m-drop').textContent = db.drop24;
+  $('#m-st').textContent = db.stations24;
+  $('#m-all').textContent = db.raw_all;
+  $('#m-last').textContent = db.last_raw;
+
+  barChart($('#m-rate'), (d.rate || []).length ? d.rate : [{ station: '-', value: 0 }]);
+
+  renderRows($('#m-topic-body'), d.topics || [], [
+    r => `<span class="mono">${r.topic}</span>`, r => r.n, r => r.stations
+  ]);
+  renderRows($('#m-raw-body'), d.recent || [], [
+    r => r.recv, r => r.station, r => `<span class="mono">${r.topic}</span>`,
+    r => r.qos, r => r.seq, r => r.time, r => r.size + ' B'
+  ]);
 }
+
 async function loadStatus() {
-  const s = await api('/api/broker/status');
-  $('#st-broker').textContent = s.broker ? '在线' : '离线';
-  $('#st-broker').style.color = s.broker ? '#38f0d0' : '#ff5470';
-  $('#st-ingest').textContent = s.ingest_online ? '正常' : '未连接';
-  $('#st-rows').innerHTML = s.today_rows + '<span class="unit">条</span>';
-  $('#st-drop').innerHTML = s.today_drop + '<span class="unit">条</span>';
+  try {
+    const s = await api('/api/broker/status');
+    $('#s-broker').textContent = s.broker ? '在线' : '离线';
+    $('#s-broker').style.color = s.broker ? '#38f0d0' : '#ff5470';
+    $('#s-ingest').textContent = s.ingest_online ? '正常' : '未连接';
+    $('#s-ingest').style.color = s.ingest_online ? '#38f0d0' : '#ffb020';
+  } catch (e) {
+    $('#s-broker').textContent = '-';
+    $('#s-ingest').textContent = '-';
+  }
+  try {
+    const sum = await api('/api/summary');
+    $('#s-stations').innerHTML = sum.online + '<span class="unit">/ ' + sum.stations + '</span>';
+    $('#s-stations').style.color = sum.online === sum.stations ? '#38f0d0' : '#ffb020';
+  } catch (e) { $('#s-stations').textContent = '-'; }
 }
-$('#test-btn').onclick = testBroker;
-testBroker(); loadStatus(); setInterval(loadStatus, 10000);
+
+async function loadInfo() {
+  const i = await api('/api/broker/info');
+  $('#b-host').value = i.host;
+  $('#b-port').value = i.mqtt_port;
+  $('#b-user').value = i.user;
+  $('#b-pass').value = i.pass;
+  if (!i.local) {
+    $('#host-note').style.display = 'block';
+    $('#host-note').textContent = '公网地址。要让外部设备连通，需在腾讯云防火墙放行 TCP 1883。';
+  }
+}
+
+loadMqtt(); loadStatus(); loadInfo();
+setInterval(loadMqtt, 10000);
+setInterval(loadStatus, 15000);
 </script>
 {% endblock %}

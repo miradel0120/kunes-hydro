@@ -62,6 +62,12 @@ services:
         condition: service_started
     environment:
       PG_DSN: host=pg port=5432 dbname=hydro user=hydro_app password=${HYDRO_APP_PASSWORD:-Hydro@2026}
+      MQTT_HOST: emqx
+      MQTT_PORT: "1883"
+      MQTT_USER: center
+      MQTT_PASS: ${CENTER_PASSWORD:-Center@2026}
+      QWEATHER_KEY: ${QWEATHER_KEY:-}
+      QWEATHER_HOST: ${QWEATHER_HOST:-}
       APP_SECRET: ${APP_SECRET:-change-me-in-production}
       TZ: Asia/Shanghai
     ports:

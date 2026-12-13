@@ -7,7 +7,7 @@ import time
 import psycopg2
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FILES = ("01_schema.sql", "02_devices.sql", "03_app.sql", "04_web2.sql", "05_views.sql")
+FILES = ("01_schema.sql", "02_devices.sql", "03_app.sql", "04_web2.sql", "05_views.sql", "06_heartbeat.sql")
 DSN = os.getenv("PG_DSN", "")
 PARAMS = dict(
     host=os.getenv("PGHOST", "127.0.0.1"),
@@ -36,7 +36,15 @@ def main():
     conn = psycopg2.connect(DSN) if DSN else psycopg2.connect(**PARAMS)
     conn.autocommit = True
     cur = conn.cursor()
-    for fn in FILES:
+
+    # 已建过库就不再重建表（01_schema.sql 开头有 DROP，重复执行会清空数据）
+    cur.execute("select to_regclass('hydro.device') is not null as ok")
+    exists = cur.fetchone()[0]
+    files = ("05_views.sql", "06_heartbeat.sql") if exists else FILES
+    if exists:
+        print("schema exists, 只更新视图与心跳表（不重建）")
+
+    for fn in files:
         path = os.path.join(HERE, fn)
         if not os.path.exists(path):
             continue
