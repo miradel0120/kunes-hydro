@@ -8,7 +8,9 @@ ENV TZ=Asia/Shanghai \
 
 WORKDIR /app
 COPY webapp/requirements.txt /app/requirements.txt
-RUN pip install --no-cache-dir -r /app/requirements.txt
+RUN pip install --no-cache-dir --timeout 60 --retries 3 \
+        -i https://pypi.tuna.tsinghua.edu.cn/simple \
+        -r /app/requirements.txt
 
 COPY . /app
 

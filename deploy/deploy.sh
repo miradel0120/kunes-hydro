@@ -8,7 +8,12 @@ MODE="${1:-}"
 echo "==> 检查 Docker"
 if ! command -v docker >/dev/null 2>&1; then
     echo "安装 Docker ..."
-    curl -fsSL https://get.docker.com | sh
+    if ! curl -fsSL https://get.docker.com -o /tmp/get-docker.sh; then
+        echo "get.docker.com 不可达，改用 apt 安装 docker.io"
+        apt-get install -y docker.io
+    else
+        sh /tmp/get-docker.sh --mirror Aliyun || sh /tmp/get-docker.sh || apt-get install -y docker.io
+    fi
     systemctl enable --now docker
 fi
 if ! docker compose version >/dev/null 2>&1; then
@@ -36,9 +41,9 @@ echo "==> 准备环境变量"
 if [ ! -f .env ]; then
     cat > .env <<EOF
 PG_PASSWORD=$(head -c 12 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 16)
-HYDRO_APP_PASSWORD=$(head -c 12 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 16)
-CENTER_PASSWORD=$(head -c 12 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 16)
-EMQX_PASSWORD=$(head -c 12 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 16)
+HYDRO_APP_PASSWORD=Hydro@2026
+CENTER_PASSWORD=Center@2026
+EMQX_PASSWORD=Kunes@2026
 APP_SECRET=$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 32)
 EOF
     echo "已生成 .env（请妥善保存）"

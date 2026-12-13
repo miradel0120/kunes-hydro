@@ -15,3 +15,5 @@ FROM hydro.production m
 JOIN hydro.device  d ON d.station = m.station
 JOIN hydro.element e ON e.code    = m.element
 ORDER BY m.id DESC;
+
+GRANT SELECT ON hydro.v_latest, hydro.v_recent TO hydro_app;

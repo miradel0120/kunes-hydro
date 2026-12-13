@@ -37,6 +37,8 @@ services:
     image: kunes-hydro-web:latest
     container_name: kunes-init
     restart: "no"
+    healthcheck:
+      disable: true
     depends_on:
       pg:
         condition: service_healthy
@@ -69,6 +71,8 @@ services:
     image: kunes-hydro-web:latest
     container_name: kunes-ingest
     restart: always
+    healthcheck:
+      disable: true
     depends_on:
       init:
         condition: service_completed_successfully
@@ -88,6 +92,8 @@ services:
     container_name: kunes-sim
     restart: unless-stopped
     profiles: ["demo"]
+    healthcheck:
+      disable: true
     depends_on:
       init:
         condition: service_completed_successfully
