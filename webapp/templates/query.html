@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}查询系统 · 巩乃斯河水文测报{% endblock %}
+{% block crumb %}查询系统{% endblock %}
+{% block content %}
+<div class="card">
+  <h3>数据查询 <small>仅查询已注册测站 · 支持多站对比</small></h3>
+  <div class="form-row">
+    <div>
+      <label>测站（可多选）</label>
+      <select id="q-station" multiple size="4" style="height:auto"></select>
+    </div>
+    <div><label>要素</label><select id="q-element">
+      <option value="level">水位</option><option value="flow">流量</option>
+      <option value="rain_accum">累计雨量</option><option value="water_temp">水温</option>
+      <option value="ph">pH</option><option value="do">溶解氧</option>
+      <option value="nh3n">氨氮</option><option value="temp">气温</option>
+      <option value="humidity">湿度</option>
+    </select></div>
+    <div><label>开始时间</label><input type="datetime-local" id="q-from"></div>
+    <div><label>结束时间</label><input type="datetime-local" id="q-to"></div>
+  </div>
+  <div class="row-actions">
+    <button id="q-btn" style="width:130px">查 询</button>
+    <button class="ghost" id="q-csv" style="width:130px">导出 CSV</button>
+    <button class="ghost" id="q-excel" style="width:130px">导出 Excel</button>
+    <span class="badge" id="q-count"></span>
+  </div>
+</div>
+
+<div class="grid" style="grid-template-columns:1fr 1fr;margin-top:16px">
+  <div class="card">
+    <h3>过程曲线 <small id="chart-title">按要素自动切换</small></h3>
+    <div class="chart" id="q-chart" style="height:280px"></div>
+  </div>
+  <div class="card">
+    <h3>多站对比 <small>同一要素各站叠加</small></h3>
+    <div class="chart" id="q-chart2" style="height:280px"></div>
+  </div>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <div class="table-wrap" style="max-height:calc(100vh - 520px)">
+    <table>
+      <thead><tr><th>时间</th><th>站码</th><th>站名</th><th>要素</th><th>数值</th><th>单位</th><th>质量</th></tr></thead>
+      <tbody id="q-body"></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+async function initFilters() {
+  const stations = await api('/api/stations');
+  $('#q-station').innerHTML = stations.map(s => `<option value="${s.station}">${s.station} ${s.name}</option>`).join('');
+}
+function selectedStations() {
+  return $$('#q-station option:checked').map(o => o.value);
+}
+function qs(extra = {}) {
+  const p = new URLSearchParams();
+  const st = selectedStations();
+  if (st.length === 1) p.set('station', st[0]);
+  if (st.length > 1) p.set('stations', st.join(','));
+  if ($('#q-element').value) p.set('element', $('#q-element').value);
+  if ($('#q-from').value) p.set('from', $('#q-from').value.replace('T', ' '));
+  if ($('#q-to').value) p.set('to', $('#q-to').value.replace('T', ' '));
+  p.set('limit', 500);
+  for (const k in extra) p.set(k, extra[k]);
+  return p.toString();
+}
+
+function drawChart(rows) {
+  const el = $('#q-element').value;
+  const isBar = ['rain_accum', 'rain_intensity'].includes(el);
+  const byStation = {};
+  rows.slice().reverse().forEach(r => {
+    (byStation[r.station] = byStation[r.station] || []).push([r.ts.slice(11, 16), r.value]);
+  });
+  const box = $('#q-chart');
+  const box2 = $('#q-chart2');
+  if (isBar) {
+    const agg = {};
+    rows.forEach(r => { agg[r.station] = (agg[r.station] || 0) + r.value; });
+    barChart(box2, Object.keys(agg).sort().map(k => ({ station: k, value: Math.round(agg[k] * 10) / 10 })));
+    const one = {};
+    const first = Object.keys(byStation)[0];
+    if (first) one[first] = byStation[first];
+    lineChart(box, one);
+  } else {
+    lineChart(box2, byStation);
+    const first = Object.keys(byStation)[0];
+    if (first) { const one = {}; one[first] = byStation[first]; lineChart(box, one); }
+  }
+}
+
+async function runQuery() {
+  const rows = await api('/api/query?' + qs());
+  renderRows($('#q-body'), rows, [
+    r => r.ts, r => r.station, r => r.name, r => r.element_name,
+    r => fmt(r.value, 3), r => r.unit || '-', r => r.quality === 1 ? '正常' : (r.quality === 2 ? '可疑' : '缺失')
+  ]);
+  $('#q-count').textContent = '共 ' + rows.length + ' 条（最多显示 500 条）';
+  drawChart(rows);
+}
+
+$('#q-btn').onclick = runQuery;
+$('#q-csv').onclick = () => { location.href = '/api/query.csv?' + qs(); };
+$('#q-excel').onclick = async () => {
+  const rows = await api('/api/query?' + qs());
+  let html = '<html><head><meta charset="utf-8"></head><body><table border="1">';
+  html += '<tr><th>时间</th><th>站码</th><th>站名</th><th>要素</th><th>数值</th><th>单位</th><th>质量</th></tr>';
+  rows.forEach(r => {
+    html += `<tr><td>${r.ts}</td><td>${r.station}</td><td>${r.name}</td><td>${r.element_name}</td>
+      <td>${r.value}</td><td>${r.unit || ''}</td><td>${r.quality}</td></tr>`;
+  });
+  html += '</table></body></html>';
+  const blob = new Blob(['\ufeff' + html], { type: 'application/vnd.ms-excel' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '查询结果.xls';
+  a.click();
+};
+initFilters().then(runQuery);
+</script>
+{% endblock %}

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}巩乃斯河水文测报{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+{% block extra_head %}{% endblock %}
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">水</div>
+      <div class="brand-text">
+        <div class="brand-title">巩乃斯河</div>
+        <div class="brand-sub">水文自动测报系统</div>
+      </div>
+    </div>
+    <nav class="nav">
+      <a href="/dashboard" class="nav-item {% if page=='dashboard' %}active{% endif %}">
+        <span class="ico" style="color:#00e5ff">◈</span><span>驾驶舱</span></a>
+
+      <a href="/map" class="nav-item {% if page=='map' %}active{% endif %}">
+        <span class="ico" style="color:#2f8fff">◎</span><span>流域一张图</span></a>
+
+      <div class="nav-group {% if page in ('realtime','realtime_map') %}open{% endif %}">
+        <a href="/realtime" class="nav-item {% if page in ('realtime','realtime_map') %}active{% endif %}">
+          <span class="ico" style="color:#38f0d0">◉</span><span>实时监控</span><span class="caret">▾</span></a>
+        <div class="subnav">
+          <a href="/realtime" class="nav-sub {% if page=='realtime' %}on{% endif %}">列表版</a>
+          <a href="/realtime-map" class="nav-sub {% if page=='realtime_map' %}on{% endif %}">地图版</a>
+        </div>
+      </div>
+
+      <a href="/query" class="nav-item {% if page=='query' %}active{% endif %}">
+        <span class="ico" style="color:#b388ff">⌕</span><span>查询系统</span></a>
+
+      <a href="/alarms" class="nav-item {% if page=='alarms' %}active{% endif %}">
+        <span class="ico" style="color:#ffb020">⚠</span><span>预警管理</span></a>
+
+      <a href="/stations" class="nav-item {% if page=='stations' %}active{% endif %}">
+        <span class="ico" style="color:#ff7ab6">⌂</span><span>测站管理</span></a>
+
+      <a href="/users" class="nav-item {% if page=='users' %}active{% endif %}">
+        <span class="ico" style="color:#7ad7ff">☰</span><span>用户管理</span></a>
+
+      <a href="/mqtt" class="nav-item {% if page=='mqtt' %}active{% endif %}">
+        <span class="ico" style="color:#ffd54f">⇄</span><span>MQTT 服务</span></a>
+    </nav>
+    <div class="side-foot">
+      <div class="dot"></div>
+      <div>
+        <div class="foot-title">系统在线</div>
+        <div class="foot-sub">MQTT · PostgreSQL</div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="crumb">{% block crumb %}驾驶舱{% endblock %}</div>
+      <div class="top-right">
+        <span class="clock" id="clock">--:--:--</span>
+        <span class="user">{{ session.get('display') or session.get('user') }}</span>
+        <span class="role">{{ session.get('role') }}</span>
+        <a class="logout" href="/logout">退出</a>
+      </div>
+    </header>
+    <section class="content">
+      {% block content %}{% endblock %}
+    </section>
+    <footer class="copyright">
+      <span>新疆农业大学　东方不败</span>
+      <span class="sep">|</span>
+      <span>巩乃斯河上游流域水文自动测报系统</span>
+      <span class="sep">|</span>
+      <span>&copy; 2026</span>
+    </footer>
+  </main>
+</div>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% block script %}{% endblock %}
+</body>
+</html>

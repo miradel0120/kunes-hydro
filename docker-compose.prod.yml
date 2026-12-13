@@ -1,0 +1,105 @@
+services:
+  pg:
+    image: postgres:16-alpine
+    container_name: kunes-pg
+    restart: always
+    environment:
+      POSTGRES_DB: hydro
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-Postgres@2026}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d hydro"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  emqx:
+    image: emqx/emqx:5.8.0
+    container_name: kunes-emqx
+    restart: always
+    ports:
+      - "1883:1883"
+      - "18083:18083"
+    environment:
+      EMQX_DASHBOARD__DEFAULT_PASSWORD: ${EMQX_PASSWORD:-Kunes@2026}
+    volumes:
+      - emqxdata:/opt/emqx/data
+    healthcheck:
+      test: ["CMD", "/opt/emqx/bin/emqx", "ctl", "status"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  init:
+    build: .
+    image: kunes-hydro-web:latest
+    container_name: kunes-init
+    restart: "no"
+    depends_on:
+      pg:
+        condition: service_healthy
+    environment:
+      PGHOST: pg
+      PGPORT: "5432"
+      PGDATABASE: hydro
+      PGUSER: postgres
+      PGPASSWORD: ${PG_PASSWORD:-Postgres@2026}
+    command: >
+      sh -c "python db/init_db.py && python webapp/init_users.py"
+
+  web:
+    image: kunes-hydro-web:latest
+    container_name: kunes-web
+    restart: always
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      emqx:
+        condition: service_started
+    environment:
+      PG_DSN: host=pg port=5432 dbname=hydro user=hydro_app password=${HYDRO_APP_PASSWORD:-Hydro@2026}
+      APP_SECRET: ${APP_SECRET:-change-me-in-production}
+      TZ: Asia/Shanghai
+    ports:
+      - "8080:8080"
+
+  ingest:
+    image: kunes-hydro-web:latest
+    container_name: kunes-ingest
+    restart: always
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      emqx:
+        condition: service_started
+    environment:
+      PG_DSN: host=pg port=5432 dbname=hydro user=hydro_app password=${HYDRO_APP_PASSWORD:-Hydro@2026}
+      MQTT_HOST: emqx
+      MQTT_PORT: "1883"
+      MQTT_USER: center
+      MQTT_PASS: ${CENTER_PASSWORD:-Center@2026}
+      TZ: Asia/Shanghai
+    command: ["python", "bridge/ingest.py"]
+
+  simulator:
+    image: kunes-hydro-web:latest
+    container_name: kunes-sim
+    restart: unless-stopped
+    profiles: ["demo"]
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    environment:
+      PG_DSN: host=pg port=5432 dbname=hydro user=hydro_app password=${HYDRO_APP_PASSWORD:-Hydro@2026}
+      MQTT_HOST: emqx
+      MQTT_PORT: "1883"
+      MQTT_USER: center
+      MQTT_PASS: ${CENTER_PASSWORD:-Center@2026}
+      TZ: Asia/Shanghai
+    command: ["python", "simulator/keepalive.py"]
+
+volumes:
+  pgdata:
+  emqxdata:

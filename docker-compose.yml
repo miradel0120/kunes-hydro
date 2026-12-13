@@ -1,0 +1,59 @@
+services:
+  pg:
+    image: postgres:16-alpine
+    container_name: kunes-pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: hydro
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: Postgres@2026
+      TZ: Asia/Shanghai
+      PGTZ: Asia/Shanghai
+    ports:
+      - "5432:5432"
+    volumes:
+      - kunes_pgdata:/var/lib/postgresql/data
+      - ./db:/docker-entrypoint-initdb.d:ro
+    networks:
+      - kunes-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d hydro"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  emqx:
+    image: emqx/emqx:5.8.0
+    container_name: kunes-emqx
+    restart: unless-stopped
+    environment:
+      EMQX_NODE_NAME: emqx@127.0.0.1
+      EMQX_DASHBOARD__DEFAULT_PASSWORD: Kunes@2026
+      TZ: Asia/Shanghai
+    ports:
+      - "1883:1883"
+      - "8083:8083"
+      - "8883:8883"
+      - "18083:18083"
+    volumes:
+      - kunes_emqx_data:/opt/emqx/data
+      - kunes_emqx_log:/opt/emqx/log
+    networks:
+      - kunes-net
+    healthcheck:
+      test: ["CMD", "/opt/emqx/bin/emqx", "ctl", "status"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+
+networks:
+  kunes-net:
+    name: kunes-net
+
+volumes:
+  kunes_pgdata:
+    name: kunes_pgdata
+  kunes_emqx_data:
+    name: kunes_emqx_data
+  kunes_emqx_log:
+    name: kunes_emqx_log

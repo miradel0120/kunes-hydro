@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}预警管理 · 巩乃斯河水文测报{% endblock %}
+{% block crumb %}预警管理{% endblock %}
+{% block content %}
+<div class="grid kpis">
+  <div class="card">
+    <div class="kpi-label">红色预警</div>
+    <div class="kpi-value" style="color:#ff5470" id="al-4">-</div>
+    <div class="kpi-sub">24 小时内</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">橙色预警</div>
+    <div class="kpi-value" style="color:#ff8a3d" id="al-3">-</div>
+    <div class="kpi-sub">24 小时内</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">黄色预警</div>
+    <div class="kpi-value" style="color:#ffb020" id="al-2">-</div>
+    <div class="kpi-sub">24 小时内</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">蓝色预警</div>
+    <div class="kpi-value" style="color:#4aa8ff" id="al-1">-</div>
+    <div class="kpi-sub">24 小时内</div>
+  </div>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <h3>预警列表 <small id="al-time">-</small></h3>
+  <div class="table-wrap" style="max-height:320px">
+    <table>
+      <thead><tr><th>时间</th><th>级别</th><th>站码</th><th>站名</th><th>要素</th><th>数值</th><th>说明</th></tr></thead>
+      <tbody id="al-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <h3>预警阈值配置 <small>管理员/操作员可修改，保存后立即生效</small></h3>
+  <div class="table-wrap" style="max-height:340px">
+    <table>
+      <thead><tr><th>要素</th><th>单位</th><th>蓝色（Ⅳ）</th><th>黄色（Ⅲ）</th><th>橙色（Ⅱ）</th><th>红色（Ⅰ）</th><th>启用</th></tr></thead>
+      <tbody id="rule-body"></tbody>
+    </table>
+  </div>
+  <div class="row-actions" style="margin-top:12px">
+    <button id="rule-save" style="width:150px">保存阈值</button>
+    <span class="badge" id="rule-msg"></span>
+  </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+const LV = { 1: ['蓝色', '#4aa8ff'], 2: ['黄色', '#ffb020'], 3: ['橙色', '#ff8a3d'], 4: ['红色', '#ff5470'] };
+const OP = { gt: '＞', lt: '＜' };
+const TYPE = { level: '水位', flow: '流量', rain_accum: '累计雨量', rain_intensity: '降水强度', ph: 'pH', do: '溶解氧', nh3n: '氨氮' };
+
+async function loadAlarms() {
+  const d = await api('/api/alarms?hours=24');
+  $('#al-1').textContent = d.stats['1'] || 0;
+  $('#al-2').textContent = d.stats['2'] || 0;
+  $('#al-3').textContent = d.stats['3'] || 0;
+  $('#al-4').textContent = d.stats['4'] || 0;
+  renderRows($('#al-body'), d.items, [
+    r => r.ts,
+    r => `<span class="tag" style="border-color:${LV[r.level][1]};color:${LV[r.level][1]}">${LV[r.level][0]}</span>`,
+    r => r.station, r => r.name, r => r.element_name,
+    r => (r.value === null ? '-' : r.value) + ' ' + r.unit,
+    r => r.message
+  ]);
+  $('#al-time').textContent = '共 ' + d.items.length + ' 条 · ' + new Date().toLocaleTimeString('zh-CN', { hour12: false });
+}
+
+let RULES = [];
+async function loadRules() {
+  RULES = await api('/api/alarm/rules');
+  const groups = {};
+  RULES.forEach(r => { (groups[r.element] = groups[r.element] || { name: r.element_name, unit: r.unit, lv: {} }).lv[r.level] = r; });
+  let html = '';
+  for (const el in groups) {
+    const g = groups[el];
+    html += `<tr><td>${g.name}</td><td>${g.unit || '-'}</td>`;
+    for (let lv = 1; lv <= 4; lv++) {
+      const r = g.lv[lv];
+      html += `<td>${r ? `<span style="color:#7fa6c4">${OP[r.op]}</span>
+        <input data-id="${r.id}" value="${r.threshold}" style="width:80px;display:inline-block;padding:3px 6px">` : '-'}</td>`;
+    }
+    const any = g.lv[1] || g.lv[2] || g.lv[3] || g.lv[4];
+    html += `<td>${any ? `<input type="checkbox" data-en="${any.id}" ${any.enabled ? 'checked' : ''} style="width:16px">` : '-'}</td></tr>`;
+  }
+  $('#rule-body').innerHTML = html;
+}
+
+$('#rule-save').onclick = async () => {
+  const rules = $$('#rule-body input[data-id]').map(inp => ({ id: Number(inp.dataset.id), threshold: Number(inp.value), enabled: true }));
+  $$('#rule-body input[data-en]').forEach(cb => {
+    const id = Number(cb.dataset.en);
+    const r = rules.find(x => x.id === id);
+    if (r) r.enabled = cb.checked;
+  });
+  const res = await fetch('/api/alarm/rules', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rules })
+  }).then(r => r.json());
+  $('#rule-msg').textContent = res.ok ? ('已保存 ' + res.updated + ' 条') : (res.error || '保存失败');
+  $('#rule-msg').style.color = res.ok ? '#38f0d0' : '#ff5470';
+  if (res.ok) loadRules();
+};
+
+loadAlarms(); loadRules();
+setInterval(loadAlarms, 15000);
+</script>
+{% endblock %}
