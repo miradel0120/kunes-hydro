@@ -1,351 +1,351 @@
 {
  "recent": [
   {
-   "id": 396316,
+   "id": 639768,
    "station": "W03",
    "element": "水温",
-   "value": 3.9,
+   "value": 4.0,
    "unit": "℃",
-   "ts": "2026-12-13 00:11:49",
+   "ts": "2026-12-13 20:02:46",
    "quality": 1
   },
   {
-   "id": 396315,
+   "id": 639767,
    "station": "W03",
    "element": "水位",
-   "value": 2.052,
+   "value": 2.607,
    "unit": "m",
-   "ts": "2026-12-13 00:11:49",
+   "ts": "2026-12-13 20:02:46",
    "quality": 1
   },
   {
-   "id": 396314,
+   "id": 639766,
    "station": "W02",
    "element": "水温",
-   "value": 3.9,
+   "value": 4.0,
    "unit": "℃",
-   "ts": "2026-12-13 00:11:49",
+   "ts": "2026-12-13 20:02:46",
    "quality": 1
   },
   {
-   "id": 396313,
+   "id": 639765,
    "station": "W02",
    "element": "水位",
-   "value": 2.052,
+   "value": 2.607,
    "unit": "m",
-   "ts": "2026-12-13 00:11:49",
+   "ts": "2026-12-13 20:02:46",
    "quality": 1
   },
   {
-   "id": 396312,
+   "id": 639764,
    "station": "W01",
    "element": "水温",
-   "value": 3.9,
+   "value": 4.0,
    "unit": "℃",
-   "ts": "2026-12-13 00:11:49",
+   "ts": "2026-12-13 20:02:46",
    "quality": 1
   },
   {
-   "id": 396311,
+   "id": 639763,
    "station": "W01",
    "element": "水位",
-   "value": 2.052,
+   "value": 2.607,
    "unit": "m",
-   "ts": "2026-12-13 00:11:49",
+   "ts": "2026-12-13 20:02:46",
    "quality": 1
   },
   {
-   "id": 396310,
+   "id": 639762,
    "station": "R10",
    "element": "降水强度",
-   "value": 0.09,
+   "value": 0.68,
    "unit": "mm/min",
-   "ts": "2026-12-13 00:11:49",
+   "ts": "2026-12-13 20:02:46",
    "quality": 1
   },
   {
-   "id": 396309,
+   "id": 639761,
    "station": "R10",
    "element": "累计雨量",
-   "value": 1.8,
+   "value": 8.3,
    "unit": "mm",
-   "ts": "2026-12-13 00:11:49",
+   "ts": "2026-12-13 20:02:46",
    "quality": 1
   },
   {
-   "id": 396308,
+   "id": 639760,
    "station": "R09",
    "element": "降水强度",
-   "value": 0.09,
+   "value": 0.68,
    "unit": "mm/min",
-   "ts": "2026-12-13 00:11:49",
+   "ts": "2026-12-13 20:02:46",
    "quality": 1
   },
   {
-   "id": 396307,
+   "id": 639759,
    "station": "R09",
    "element": "累计雨量",
-   "value": 1.8,
+   "value": 8.3,
    "unit": "mm",
-   "ts": "2026-12-13 00:11:49",
+   "ts": "2026-12-13 20:02:46",
    "quality": 1
   },
   {
-   "id": 396306,
+   "id": 639758,
    "station": "R08",
    "element": "降水强度",
-   "value": 0.08,
+   "value": 0.59,
    "unit": "mm/min",
-   "ts": "2026-12-13 00:11:49",
+   "ts": "2026-12-13 20:02:46",
    "quality": 1
   },
   {
-   "id": 396305,
+   "id": 639757,
    "station": "R08",
    "element": "累计雨量",
-   "value": 1.6,
+   "value": 7.3,
    "unit": "mm",
-   "ts": "2026-12-13 00:11:49",
+   "ts": "2026-12-13 20:02:46",
    "quality": 1
   },
   {
-   "id": 396304,
+   "id": 639756,
    "station": "R07",
    "element": "降水强度",
-   "value": 0.07,
+   "value": 0.51,
    "unit": "mm/min",
-   "ts": "2026-12-13 00:11:49",
+   "ts": "2026-12-13 20:02:46",
    "quality": 1
   },
   {
-   "id": 396303,
+   "id": 639755,
    "station": "R07",
    "element": "累计雨量",
-   "value": 1.3,
+   "value": 6.2,
    "unit": "mm",
-   "ts": "2026-12-13 00:11:49",
+   "ts": "2026-12-13 20:02:46",
    "quality": 1
   },
   {
-   "id": 396302,
+   "id": 639754,
    "station": "R06",
    "element": "降水强度",
-   "value": 0.06,
+   "value": 0.42,
    "unit": "mm/min",
-   "ts": "2026-12-13 00:11:49",
+   "ts": "2026-12-13 20:02:46",
    "quality": 1
   },
   {
-   "id": 396301,
+   "id": 639753,
    "station": "R06",
    "element": "累计雨量",
-   "value": 1.1,
+   "value": 5.2,
    "unit": "mm",
-   "ts": "2026-12-13 00:11:49",
+   "ts": "2026-12-13 20:02:46",
    "quality": 1
   },
   {
-   "id": 396300,
+   "id": 639752,
    "station": "R05",
    "element": "降水强度",
-   "value": 0.13,
+   "value": 1.01,
    "unit": "mm/min",
-   "ts": "2026-12-13 00:11:49",
+   "ts": "2026-12-13 20:02:46",
    "quality": 1
   },
   {
-   "id": 396299,
+   "id": 639751,
    "station": "R05",
    "element": "累计雨量",
-   "value": 2.7,
+   "value": 12.4,
    "unit": "mm",
-   "ts": "2026-12-13 00:11:49",
+   "ts": "2026-12-13 20:02:46",
    "quality": 1
   },
   {
-   "id": 396298,
+   "id": 639750,
    "station": "R04",
    "element": "降水强度",
-   "value": 0.12,
+   "value": 0.93,
    "unit": "mm/min",
-   "ts": "2026-12-13 00:11:49",
+   "ts": "2026-12-13 20:02:46",
    "quality": 1
   },
   {
-   "id": 396297,
+   "id": 639749,
    "station": "R04",
    "element": "累计雨量",
-   "value": 2.4,
+   "value": 11.4,
    "unit": "mm",
-   "ts": "2026-12-13 00:11:49",
+   "ts": "2026-12-13 20:02:46",
    "quality": 1
   }
  ],
  "stations": 39,
  "elements": 16,
  "tmin": "2026-12-05 20:00:00",
- "tmax": "2026-12-13 00:11:49",
+ "tmax": "2026-12-13 20:02:46",
  "counts": {
   "devices": 40,
-  "raw": 6379,
-  "meas": 88579
+  "raw": 9604,
+  "meas": 115487
  },
  "per_station": [
   {
    "station": "C01",
-   "rows": 2774
+   "rows": 3578
   },
   {
    "station": "F01",
-   "rows": 2624
+   "rows": 3428
   },
   {
    "station": "F02",
-   "rows": 2608
+   "rows": 3412
   },
   {
    "station": "F03",
-   "rows": 2608
+   "rows": 3412
   },
   {
    "station": "F04",
-   "rows": 2608
+   "rows": 3412
   },
   {
    "station": "F05",
-   "rows": 2608
+   "rows": 3412
   },
   {
    "station": "F06",
-   "rows": 2604
+   "rows": 3408
   },
   {
    "station": "F07",
-   "rows": 2604
+   "rows": 3408
   },
   {
    "station": "F08",
-   "rows": 2604
+   "rows": 3408
   },
   {
    "station": "F09",
-   "rows": 2604
+   "rows": 3408
   },
   {
    "station": "F10",
-   "rows": 2620
+   "rows": 3424
   },
   {
    "station": "F11",
-   "rows": 2604
+   "rows": 3408
   },
   {
    "station": "F12",
-   "rows": 2604
+   "rows": 3408
   },
   {
    "station": "F13",
-   "rows": 2604
+   "rows": 3408
   },
   {
    "station": "F14",
-   "rows": 2604
+   "rows": 3408
   },
   {
    "station": "F15",
-   "rows": 2604
+   "rows": 3408
   },
   {
    "station": "F16",
-   "rows": 2604
+   "rows": 3408
   },
   {
    "station": "G01",
-   "rows": 2772
+   "rows": 3576
   },
   {
    "station": "G02",
-   "rows": 2764
+   "rows": 3568
   },
   {
    "station": "G03",
-   "rows": 2772
+   "rows": 3576
   },
   {
    "station": "G04",
-   "rows": 2764
+   "rows": 3568
   },
   {
    "station": "G05",
-   "rows": 2764
+   "rows": 3568
   },
   {
    "station": "M01",
-   "rows": 3275
+   "rows": 4280
   },
   {
    "station": "M02",
-   "rows": 3255
+   "rows": 4260
   },
   {
    "station": "Q01",
-   "rows": 3275
+   "rows": 4280
   },
   {
    "station": "Q02",
-   "rows": 3255
+   "rows": 4260
   },
   {
    "station": "R01",
-   "rows": 1312
+   "rows": 1712
   },
   {
    "station": "R02",
-   "rows": 1310
+   "rows": 1710
   },
   {
    "station": "R03",
-   "rows": 1302
+   "rows": 1702
   },
   {
    "station": "R04",
-   "rows": 1302
+   "rows": 1702
   },
   {
    "station": "R05",
-   "rows": 1310
+   "rows": 1710
   },
   {
    "station": "R06",
-   "rows": 1301
+   "rows": 1701
   },
   {
    "station": "R07",
-   "rows": 1300
+   "rows": 1700
   },
   {
    "station": "R08",
-   "rows": 1300
+   "rows": 1700
   },
   {
    "station": "R09",
-   "rows": 1308
+   "rows": 1708
   },
   {
    "station": "R10",
-   "rows": 1300
+   "rows": 1700
   },
   {
    "station": "W01",
-   "rows": 1384
+   "rows": 1784
   },
   {
    "station": "W02",
-   "rows": 1384
+   "rows": 1784
   },
   {
    "station": "W03",
-   "rows": 1380
+   "rows": 1780
   }
  ]
 }
