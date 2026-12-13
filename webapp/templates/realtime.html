@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}实时监控 · 巩乃斯河水文测报{% endblock %}
+{% block crumb %}实时监控{% endblock %}
+{% block content %}
+<div class="card">
+  <h3>测站实时状态 <small id="rt-time">-</small></h3>
+  <div class="table-wrap" style="max-height:calc(100vh - 210px)">
+    <table>
+      <thead>
+        <tr>
+          <th>站码</th><th>站名</th><th>类型</th><th>水位(m)</th><th>流量(m³/s)</th>
+          <th>雨量(mm)</th><th>水温(℃)</th><th>安装日期</th><th>仪器清单</th><th>更新时间</th><th>状态</th>
+        </tr>
+      </thead>
+      <tbody id="rt-body"></tbody>
+    </table>
+  </div>
+  <div class="badge" style="margin-top:8px">点击任意行可查看该站详细参数与仪器清单</div>
+</div>
+
+<div class="modal" id="modal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 id="md-title">测站详情</h3>
+      <span class="modal-close" onclick="closeModal()">×</span>
+    </div>
+    <div class="modal-body" id="md-body"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+const TYPE = { rain: '雨量站', flow: '流量站', level: '水位站', quality: '水质站', met: '气象站' };
+
+async function loadRealtime() {
+  const rows = await api('/api/realtime');
+  if (!rows.length) {
+    $('#rt-body').innerHTML = '<tr><td colspan="11"><div class="empty">暂无数据</div></td></tr>';
+  } else {
+    $('#rt-body').innerHTML = rows.map(r => {
+      const head = `<tr onclick="showDetail('${r.station}')" style="cursor:pointer">`;
+      const tag = r.alarm
+        ? '<span class="tag err">告警</span>'
+        : (r.status === 'online' ? '<span class="tag">在线</span>' : '<span class="tag off">离线</span>');
+      return head +
+        `<td>${r.station}</td><td>${r.name}</td><td>${TYPE[r.type] || r.type}</td>` +
+        `<td>${fmt(r.values.level, 2)}</td><td>${fmt(r.values.flow, 1)}</td>` +
+        `<td>${fmt(r.values.rain_accum, 1)}</td><td>${fmt(r.values.water_temp, 1)}</td>` +
+        `<td>${r.install_date}</td>` +
+        `<td title="${r.instruments}">${(r.instruments || '-').slice(0, 22)}${(r.instruments || '').length > 22 ? '…' : ''}</td>` +
+        `<td>${r.ts}</td><td>${tag}</td></tr>`;
+    }).join('');
+  }
+  $('#rt-time').textContent = '每 10 秒刷新 · ' + new Date().toLocaleTimeString('zh-CN', { hour12: false });
+}
+
+async function showDetail(code) {
+  const d = await api('/api/station/' + encodeURIComponent(code));
+  if (!d.ok) return;
+  const vals = d.values.map(v => `${v.element}：${v.value}（${v.ts}）`).join('<br>') || '暂无数据';
+  const alarms = d.alarms.length
+    ? d.alarms.map(a => `${a.ts} ${a.element} ${a.value}（${['', '蓝', '黄', '橙', '红'][a.level]}）`).join('<br>')
+    : '近 24 小时无告警';
+  $('#md-title').textContent = d.station + ' ' + d.name;
+  $('#md-body').innerHTML = `
+    <table class="kv">
+      <tr><th>类型</th><td>${TYPE[d.type] || d.type}${d.sub_type ? ' / ' + d.sub_type : ''}</td>
+          <th>子流域</th><td>${d.subbasin || '-'}</td></tr>
+      <tr><th>经纬度</th><td>${d.lon !== null ? d.lon.toFixed(5) : '-'}°E, ${d.lat !== null ? d.lat.toFixed(5) : '-'}°N</td>
+          <th>高程</th><td>${d.elev !== null ? d.elev + ' m' : '-'}</td></tr>
+      <tr><th>安装日期</th><td>${d.install_date}</td><th>最近数据</th><td>${d.last_seen}</td></tr>
+      <tr><th>仪器清单</th><td colspan="3">${d.instruments}</td></tr>
+      <tr><th>最新观测</th><td colspan="3">${vals}</td></tr>
+      <tr><th>告警记录</th><td colspan="3">${alarms}</td></tr>
+    </table>`;
+  $('#modal').classList.add('show');
+}
+function closeModal() { $('#modal').classList.remove('show'); }
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+
+loadRealtime(); setInterval(loadRealtime, 10000);
+</script>
+{% endblock %}

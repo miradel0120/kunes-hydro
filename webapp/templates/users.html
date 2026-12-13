@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}用户管理 · 巩乃斯河水文测报{% endblock %}
+{% block crumb %}用户管理{% endblock %}
+{% block content %}
+<div class="card">
+  <h3>新增用户 <small>{% if session.get('role') != 'admin' %}仅管理员可新增{% endif %}</small></h3>
+  <div class="form-row">
+    <div><label>用户名 *</label><input id="u-name" placeholder="登录名"></div>
+    <div><label>显示名</label><input id="u-display" placeholder="如 张三"></div>
+    <div><label>密码 *</label><input id="u-pwd" type="password" placeholder="至少 6 位"></div>
+    <div><label>角色</label>
+      <select id="u-role"><option value="viewer">查看者</option><option value="operator">操作员</option><option value="admin">管理员</option></select>
+    </div>
+  </div>
+  <div class="row-actions">
+    <button id="u-save" style="width:140px">添 加</button>
+    <span class="badge" id="u-msg"></span>
+  </div>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <h3>用户列表</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>ID</th><th>用户名</th><th>显示名</th><th>角色</th><th>创建时间</th><th>最近登录</th></tr></thead>
+      <tbody id="u-body"></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+const ROLE = { admin: '管理员', operator: '操作员', viewer: '查看者' };
+async function loadUsers() {
+  const rows = await api('/api/users');
+  renderRows($('#u-body'), rows, [
+    r => r.id, r => r.username, r => r.display || '-', r => ROLE[r.role] || r.role,
+    r => r.created, r => r.last_login
+  ]);
+}
+$('#u-save').onclick = async () => {
+  const body = {
+    username: $('#u-name').value.trim(), display: $('#u-display').value.trim(),
+    password: $('#u-pwd').value, role: $('#u-role').value
+  };
+  const r = await fetch('/api/users', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+  }).then(x => x.json());
+  $('#u-msg').textContent = r.ok ? '添加成功' : (r.error || '失败');
+  $('#u-msg').style.color = r.ok ? '#38f0d0' : '#ff5470';
+  if (r.ok) loadUsers();
+};
+loadUsers();
+</script>
+{% endblock %}

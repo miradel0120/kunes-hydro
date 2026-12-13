@@ -1,0 +1,26 @@
+{
+ "0": {
+  "fill": "#e84040",
+  "alpha": 0.59,
+  "outline": "#a02c2c",
+  "outline_alpha": 1.0
+ },
+ "1": {
+  "fill": "#43a047",
+  "alpha": 0.59,
+  "outline": "#2e6e31",
+  "outline_alpha": 1.0
+ },
+ "2": {
+  "fill": "#8e5bb5",
+  "alpha": 0.59,
+  "outline": "#623f7d",
+  "outline_alpha": 1.0
+ },
+ "3": {
+  "fill": "#2f7ed8",
+  "alpha": 0.59,
+  "outline": "#205795",
+  "outline_alpha": 1.0
+ }
+}

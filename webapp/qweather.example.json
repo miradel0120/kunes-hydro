@@ -1,0 +1,9 @@
+{
+  "key": "",
+  "host": "https://devapi.qweather.com",
+  "_说明": [
+    "复制本文件为 qweather.json，填入 key 后生效",
+    "新版账号填专属 API Host，形如 abc123.re.qweatherapi.com",
+    "qweather.json 已在 .gitignore 中，不会被提交"
+  ]
+}

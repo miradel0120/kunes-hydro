@@ -1,0 +1,19 @@
+﻿# 忽略运行时临时文件
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.log
+*_done.txt
+*_long_done.txt
+emqx_token.txt
+t1.sql
+qweather.json
+webapp/qweather.json
+data/*.gpkg
+data/*.tif
+*.zip
+dist/
+.vscode/
+.idea/
+*.swp

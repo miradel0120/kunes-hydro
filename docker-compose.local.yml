@@ -1,0 +1,41 @@
+services:
+  pg:
+    image: postgres:16-alpine
+    container_name: kunes-pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: hydro
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: Postgres@2026
+      TZ: Asia/Shanghai
+      PGTZ: Asia/Shanghai
+    ports:
+      - "5432:5432"
+    volumes:
+      - kunes_pgdata:/var/lib/postgresql/data
+      - ./db:/docker-entrypoint-initdb.d:ro
+    networks:
+      - kunes-net
+
+  mqtt:
+    image: eclipse-mosquitto:2
+    container_name: kunes-mqtt
+    restart: unless-stopped
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mqtt:/mosquitto/config
+      - kunes_mqtt_data:/mosquitto/data
+    command: mosquitto -c /mosquitto/config/mosquitto.conf
+    networks:
+      - kunes-net
+
+networks:
+  kunes-net:
+    name: kunes-net
+
+volumes:
+  kunes_pgdata:
+    name: kunes_pgdata
+  kunes_mqtt_data:
+    name: kunes_mqtt_data

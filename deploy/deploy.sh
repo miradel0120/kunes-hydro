@@ -1,0 +1,52 @@
+# 服务器端一键部署脚本（Ubuntu / Debian）
+# 用法：sudo bash deploy/deploy.sh [demo]
+#   demo  同时启动数据模拟器（演示用）
+set -e
+
+MODE="${1:-}"
+
+echo "==> 检查 Docker"
+if ! command -v docker >/dev/null 2>&1; then
+    echo "安装 Docker ..."
+    curl -fsSL https://get.docker.com | sh
+    systemctl enable --now docker
+fi
+if ! docker compose version >/dev/null 2>&1; then
+    echo "安装 docker compose 插件 ..."
+    apt-get update && apt-get install -y docker-compose-plugin
+fi
+
+echo "==> 准备环境变量"
+if [ ! -f .env ]; then
+    cat > .env <<EOF
+PG_PASSWORD=$(head -c 12 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 16)
+HYDRO_APP_PASSWORD=$(head -c 12 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 16)
+CENTER_PASSWORD=$(head -c 12 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 16)
+EMQX_PASSWORD=$(head -c 12 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 16)
+APP_SECRET=$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 32)
+EOF
+    echo "已生成 .env（请妥善保存）"
+fi
+
+echo "==> 构建镜像"
+docker compose -f docker-compose.prod.yml build
+
+echo "==> 启动服务"
+if [ "$MODE" = "demo" ]; then
+    docker compose -f docker-compose.prod.yml --profile demo up -d
+else
+    docker compose -f docker-compose.prod.yml up -d
+fi
+
+echo "==> 等待就绪"
+sleep 10
+docker compose -f docker-compose.prod.yml ps
+
+IP=$(hostname -I | awk '{print $1}')
+echo ""
+echo "部署完成："
+echo "  Web      http://${IP}:8080   （admin / admin123，请尽快改密码）"
+echo "  EMQX     http://${IP}:18083  （admin / ${EMQX_PASSWORD:-Kunes@2026}）"
+echo "  MQTT     ${IP}:1883"
+echo ""
+echo "如需域名 + HTTPS，把 deploy/nginx.conf 放到 /etc/nginx/conf.d/ 并用 certbot 签发证书。"

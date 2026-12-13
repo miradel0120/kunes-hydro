@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% block title %}驾驶舱 · 巩乃斯河水文测报{% endblock %}
+{% block crumb %}驾驶舱{% endblock %}
+{% block content %}
+<div class="grid kpis5">
+  <div class="card">
+    <div class="kpi-label">已注册测站</div>
+    <div class="kpi-value cyan" id="kpi-stations">-<span class="unit">个</span></div>
+    <div class="kpi-sub" id="kpi-online-sub">-</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">在线率</div>
+    <div class="kpi-value green" id="kpi-online">-<span class="unit">%</span></div>
+    <div class="kpi-sub">1 小时内有数据</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">今日雨量</div>
+    <div class="kpi-value" id="kpi-rain">-<span class="unit">mm</span></div>
+    <div class="kpi-sub">10 个雨量站累计</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">当前水位</div>
+    <div class="kpi-value amber" id="kpi-level">-<span class="unit">m</span></div>
+    <div class="kpi-sub" id="kpi-level-sub">-</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">当前流量</div>
+    <div class="kpi-value" id="kpi-flow">-<span class="unit">m³/s</span></div>
+    <div class="kpi-sub" id="kpi-flow-sub">-</div>
+  </div>
+</div>
+
+<div class="card" style="margin-top:14px;display:flex;gap:22px;align-items:center;padding:12px 18px">
+  <span class="badge">站点状态</span>
+  <span class="st-item"><i class="dot-ok"></i>正常 <b id="st-ok">-</b></span>
+  <span class="st-item"><i class="dot-off"></i>离线 <b id="st-off">-</b></span>
+  <span class="st-item"><i class="dot-alarm"></i>24h 告警 <b id="st-alarm">-</b></span>
+  <span style="margin-left:auto" class="badge">注：暂按“1 小时内有数据=正常，无数据=离线，24 小时内有告警=告警”统计；流域内无水库，蓄水量指标不适用</span>
+</div>
+
+<div class="grid charts">
+  <div class="card">
+    <h3>24 小时雨量 <small>按站累计（mm）</small></h3>
+    <div class="chart" id="chart-rain"></div>
+  </div>
+  <div class="card">
+    <h3>实时气象 <small id="wx-time">-</small></h3>
+    <div id="wx-live"></div>
+    <div id="wx-badge"></div>
+    <div class="weather" id="weather"></div>
+    <div class="wx-credit" id="wx-credit"></div>
+    {% if session.get('role') == 'admin' %}
+    <div id="wx-config" style="display:none;margin-top:8px">
+      <div class="wx-hint">接入和风天气：填入 API Key，保存后立即生效（每 10 分钟缓存一次）</div>
+      <div class="wx-form">
+        <input id="qw-key" placeholder="和风天气 API Key">
+        <input id="qw-host" placeholder="API Host（可选，默认 devapi.qweather.com）">
+        <button class="ghost btn-sm" id="qw-save" style="width:76px">保存</button>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <h3>干流流量过程 <small>近 24 小时（m³/s）</small></h3>
+  <div class="chart" id="chart-flow" style="height:300px"></div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+async function loadSummary() {
+  const s = await api('/api/summary');
+  $('#kpi-stations').innerHTML = s.stations + '<span class="unit">个</span>';
+  $('#kpi-online').innerHTML = s.online_rate + '<span class="unit">%</span>';
+  $('#kpi-online-sub').textContent = s.online + ' 在线 / ' + s.offline + ' 离线';
+  $('#kpi-rain').innerHTML = s.rain_today + '<span class="unit">mm</span>';
+  $('#kpi-level').innerHTML = s.level_now + '<span class="unit">m</span>';
+  $('#kpi-level-sub').textContent = s.level_station + ' 站 · ' + s.level_time;
+  $('#kpi-flow').innerHTML = s.flow_now + '<span class="unit">m³/s</span>';
+  $('#kpi-flow-sub').textContent = s.flow_station + ' 站 · ' + s.flow_time;
+  $('#st-ok').textContent = s.online;
+  $('#st-off').textContent = s.offline;
+  $('#st-alarm').textContent = s.alarms24;
+}
+
+async function loadRain() {
+  const rows = await api('/api/dashboard/rain');
+  barChart($('#chart-rain'), rows);
+}
+
+async function loadFlow() {
+  const series = await api('/api/dashboard/flow');
+  lineChart($('#chart-flow'), series);
+}
+
+async function loadWeather() {
+  const [live, w] = await Promise.all([
+    api('/api/weather/live').catch(() => ({ ok: false })),
+    api('/api/weather').catch(() => ({}))
+  ]);
+
+  // ---- 1. 和风天气实况（有 Key 时优先） ----
+  if (live && live.ok) {
+    const d = live;
+    const days = (d.daily || []).map(x => `
+      <div class="fc-day">
+        <div class="fc-date">${(x.date || '').slice(5)}</div>
+        <div class="fc-text">${x.text || ''}</div>
+        <div class="fc-tmp"><b>${x.tmax}°</b> / ${x.tmin}°</div>
+        <div class="fc-sub">降水 ${x.precip || 0} mm</div>
+      </div>`).join('');
+    $('#wx-live').innerHTML = `
+      <div class="wx-now">
+        <div class="wx-now-main">
+          <div class="wx-now-temp">${d.temp}<span>℃</span></div>
+          <div class="wx-now-text">${d.text}</div>
+        </div>
+        <div class="wx-now-meta">
+          <div>体感 <b>${d.feels_like}℃</b></div>
+          <div>${d.wind_dir} ${d.wind_scale} 级 · ${d.wind_speed} km/h</div>
+          <div>湿度 <b>${d.humidity}%</b> · 气压 ${d.pressure} hPa</div>
+          <div>降水 ${d.precip} mm · 能见度 ${d.vis} km</div>
+        </div>
+      </div>
+      ${days ? '<div class="wx-forecast">' + days + '</div>' : ''}`;
+    $('#wx-time').textContent = '和风天气 · ' + (d.obs_time || d.update_time || '');
+    $('#wx-credit').innerHTML = '数据来源：<b>和风天气 QWeather</b>（流域中心 84.50°E, 43.60°N）';
+    $('#wx-badge').innerHTML = '';
+    const cfg = $('#wx-config'); if (cfg) cfg.style.display = 'none';
+    renderStationWeather(w);
+    return;
+  }
+
+  // ---- 2. 没有 Key / 调用失败：回落站网实测 ----
+  $('#wx-live').innerHTML = `<div class="wx-hint">未接入和风天气（${(live && live.reason) || '无 Key'}），下方为站网实测</div>`;
+  $('#wx-credit').innerHTML = '也可直接编辑 <code>webapp/qweather.json</code> 或设环境变量 QWEATHER_KEY';
+  const cfg = $('#wx-config'); if (cfg) {
+    cfg.style.display = 'block';
+    api('/api/settings/qweather').then(c => { if (c && c.host) $('#qw-host').value = c.host; }).catch(() => {});
+  }
+  renderStationWeather(w);
+}
+
+async function saveQWeather() {
+  const key = ($('#qw-key') || {}).value ? $('#qw-key').value.trim() : '';
+  const host = ($('#qw-host') || {}).value ? $('#qw-host').value.trim() : '';
+  if (!key) { alert('请填写和风天气 API Key'); return; }
+  try {
+    const r = await fetch('/api/settings/qweather', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: key, host: host })
+    }).then(x => x.json());
+    if (r.ok) { alert('已保存，正在重新获取天气…'); loadWeather(); }
+    else alert(r.error || '保存失败');
+  } catch (e) { alert('保存失败：' + e); }
+}
+
+function renderStationWeather(w) {
+  const icons = {
+    temp: { svg: '<svg viewBox="0 0 24 24"><path d="M12 3a2.5 2.5 0 0 1 2.5 2.5v8.2a4.5 4.5 0 1 1-5 0V5.5A2.5 2.5 0 0 1 12 3z" fill="#ff8a3d"/><circle cx="12" cy="17" r="3" fill="#fff3e0"/></svg>' },
+    humidity: { svg: '<svg viewBox="0 0 24 24"><path d="M12 2s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z" fill="#00e5ff"/></svg>' },
+    wind_speed: { svg: '<svg viewBox="0 0 24 24"><path d="M3 8h11a3 3 0 1 0-3-3" stroke="#b388ff" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M3 13h15a3 3 0 1 1-3 3" stroke="#b388ff" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M3 18h7" stroke="#b388ff" stroke-width="2" stroke-linecap="round"/></svg>' },
+    radiation: { svg: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5" fill="#ffd54f"/><g stroke="#ffd54f" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></g></svg>' },
+    evaporation: { svg: '<svg viewBox="0 0 24 24"><path d="M6.5 18h11a3.5 3.5 0 0 0 .3-7 5 5 0 0 0-9.6-1.2A3.9 3.9 0 0 0 6.5 18z" fill="#9fe9ff"/></svg>' }
+  };
+  const names = { temp: '气温', humidity: '湿度', wind_speed: '风速', radiation: '辐射', evaporation: '蒸发' };
+  const units = { temp: '℃', humidity: '%', wind_speed: 'm/s', radiation: 'W/m²', evaporation: 'mm' };
+  let html = '';
+  for (const k in names) {
+    const d = (w.data && w.data[k]) || {};
+    const ic = icons[k] || {};
+    html += `<div class="w-item"><div class="wx-row">
+        <span class="wx-ico">${ic.svg || ''}</span>
+        <div><div class="w-name">${names[k]}</div>
+        <div class="w-val">${d.value !== undefined ? d.value : '-'}<span class="unit">${units[k]}</span></div></div>
+      </div></div>`;
+  }
+  $('#weather').innerHTML = html;
+  if (w.raining) {
+    $('#wx-badge').innerHTML = `<div class="wx-rain-badge raining"><span class="rain-anim"><i></i><i></i><i></i></span>
+       正在降雨　${w.rain_intensity} mm/min　今日 ${w.rain_today} mm</div>`;
+  } else if (w.rain_today !== undefined) {
+    $('#wx-badge').innerHTML = `<div class="wx-rain-badge"><span style="color:#7fa6c4">☁</span> 站网实测无降水　今日 ${w.rain_today} mm</div>`;
+  }
+  $('#wx-time').textContent = (w.station ? w.station + ' 站 · ' : '') + (w.time || '-');
+}
+
+loadSummary(); loadRain(); loadFlow(); loadWeather();
+setInterval(() => { loadSummary(); loadRain(); loadFlow(); loadWeather(); }, 15000);
+</script>
+{% endblock %}

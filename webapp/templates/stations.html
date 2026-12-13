@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}测站管理 · 巩乃斯河水文测报{% endblock %}
+{% block crumb %}测站管理{% endblock %}
+{% block content %}
+<div class="grid" style="grid-template-columns:1.15fr 1fr">
+  <div class="card">
+    <h3>测站注册 <small>只有注册过的测站数据才会进入生产表</small></h3>
+    <div class="form-row" style="grid-template-columns:1fr 1fr">
+      <div><label>站码 *</label><input id="s-code" placeholder="如 R11（字母数字，≤8 位）"></div>
+      <div><label>测站名称 *</label><input id="s-name" placeholder="由用户填写，如 巩乃斯沟口雨量站"></div>
+      <div><label>站类</label>
+        <select id="s-type">
+          <option value="rain">雨量站</option><option value="flow">流量站</option>
+          <option value="level">水位站</option><option value="quality">水质站</option>
+          <option value="met">气象站</option>
+        </select>
+      </div>
+      <div><label>子流域</label>
+        <select id="s-subbasin">
+          <option value="">-</option>
+          <option>S01</option><option>S02</option><option>S03</option><option>S04</option><option>S05</option>
+          <option>S06</option><option>S07</option><option>S08</option><option>S09</option><option>S10</option>
+        </select>
+      </div>
+      <div><label>经度（地图拾取）</label><input id="s-lon" class="coord" readonly placeholder="点击右侧地图"></div>
+      <div><label>纬度（地图拾取）</label><input id="s-lat" class="coord" readonly placeholder="点击右侧地图"></div>
+    </div>
+    <div class="row-actions">
+      <button id="s-save" style="width:150px">注册测站</button>
+      <span class="badge" id="s-msg"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>地图拾取经纬度 <small>点击底图取点（可切换高德）</small></h3>
+    <div class="map-box">
+      <canvas id="mapCanvas"></canvas>
+      <div class="map-hint" id="map-hint">点击地图选择测站位置</div>
+    </div>
+    <div class="badge" style="margin-top:8px">底图：流域卫星影像（WGS84）。配置 AMAP_KEY 环境变量后自动切换为高德地图。</div>
+  </div>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <h3>测站台账 <small id="s-count"></small></h3>
+  <div class="table-wrap" style="max-height:calc(100vh - 470px)">
+    <table>
+      <thead><tr><th>站码</th><th>名称</th><th>类型</th><th>子流域</th><th>经度</th><th>纬度</th><th>状态</th><th>最近数据</th><th>注册人</th></tr></thead>
+      <tbody id="s-body"></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+const TYPE = { rain: '雨量站', flow: '流量站', level: '水位站', quality: '水质站', met: '气象站' };
+
+async function loadStations() {
+  const rows = await api('/api/stations');
+  renderRows($('#s-body'), rows, [
+    r => r.station, r => r.name, r => TYPE[r.type] || r.type, r => r.subbasin || '-',
+    r => r.lon !== null ? r.lon.toFixed(5) : '-', r => r.lat !== null ? r.lat.toFixed(5) : '-',
+    r => r.registered ? '<span class="tag">已注册</span>' : '<span class="tag err">待确认</span>',
+    r => r.last_seen, r => r.created_by
+  ]);
+  $('#s-count').textContent = rows.length + ' 个测站';
+}
+
+initPicker((lon, lat) => {
+  $('#s-lon').value = lon.toFixed(5);
+  $('#s-lat').value = lat.toFixed(5);
+  $('#map-hint').textContent = '已选：' + lon.toFixed(5) + '°E, ' + lat.toFixed(5) + '°N';
+});
+
+$('#s-save').onclick = async () => {
+  const body = {
+    station: $('#s-code').value.trim(),
+    name: $('#s-name').value.trim(),
+    type: $('#s-type').value,
+    subbasin: $('#s-subbasin').value,
+    lon: parseFloat($('#s-lon').value) || null,
+    lat: parseFloat($('#s-lat').value) || null
+  };
+  const r = await fetch('/api/stations', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+  }).then(x => x.json());
+  $('#s-msg').textContent = r.ok ? '注册成功：' + body.station : (r.error || '失败');
+  $('#s-msg').style.color = r.ok ? '#38f0d0' : '#ff5470';
+  if (r.ok) { loadStations(); $('#s-code').value = ''; $('#s-name').value = ''; }
+};
+
+loadStations();
+</script>
+{% endblock %}
