@@ -457,6 +457,38 @@ def api_stations():
     return jsonify({"ok": True, "station": code})
 
 
+@app.route("/api/password", methods=["POST"])
+@login_required
+def api_change_password():
+    """修改当前登录用户的密码"""
+    body = request.get_json(silent=True) or {}
+    old = body.get("old") or ""
+    new = (body.get("new") or "").strip()
+    if len(new) < 6:
+        return jsonify({"ok": False, "error": "新密码至少 6 位"}), 400
+    row = query("select * from hydro.app_user where username=%s", (session.get("user"),), one=True)
+    if not row or not check_pwd(old, row["password_hash"]):
+        return jsonify({"ok": False, "error": "原密码不正确"}), 400
+    execute("update hydro.app_user set password_hash=%s where username=%s", (hash_pwd(new), session.get("user")))
+    return jsonify({"ok": True})
+
+
+@app.route("/api/users/<username>/password", methods=["POST"])
+@login_required
+def api_reset_password(username):
+    """管理员重置他人密码"""
+    if session.get("role") != "admin":
+        return jsonify({"ok": False, "error": "仅管理员可重置"}), 403
+    body = request.get_json(silent=True) or {}
+    new = (body.get("new") or "").strip()
+    if len(new) < 6:
+        return jsonify({"ok": False, "error": "新密码至少 6 位"}), 400
+    if not query("select 1 from hydro.app_user where username=%s", (username,), one=True):
+        return jsonify({"ok": False, "error": "用户不存在"}), 404
+    execute("update hydro.app_user set password_hash=%s where username=%s", (hash_pwd(new), username))
+    return jsonify({"ok": True})
+
+
 @app.route("/api/users", methods=["GET", "POST"])
 @login_required
 def api_users():
