@@ -4,6 +4,12 @@
 
 ![驾驶舱](screenshots/13_驾驶舱_和风天气实况.png)
 
+## 在线演示
+
+**http://159.75.135.168:8080**（腾讯云轻量服务器 · Ubuntu 22.04 · Docker 部署）
+
+账号：`admin / admin123`（登录后可在「用户管理 → 修改我的密码」修改）
+
 ## 项目概况
 
 | 项 | 数值 |
@@ -26,8 +32,8 @@
 | 查询系统 | 多站 + 要素 + 时段组合查询，曲线与表格，导出 CSV/Excel |
 | 预警管理 | 蓝/黄/橙/红四级预警、24 h 统计、阈值在线配置 |
 | 测站管理 | 测站台账 + 新站注册（地图拾取经纬度） |
-| 用户管理 | 用户与角色（admin / operator / viewer） |
-| MQTT 服务 | Broker 状态、连通性、入库统计，内嵌 EMQX 管理台 |
+| 用户管理 | 用户与角色（admin / operator / viewer）、修改我的密码、管理员重置密码 |
+| MQTT 数据 | 在线连接、活跃主题、24 h 报文量、报文速率（近 2 h）、主题分布、最近 20 条报文；通道状态分 Broker 端口 / 管理接口 / 入库链路 / 在线测站四项 |
 
 ![一张图](screenshots/11_一张图_子流域同QGIS.png)
 
@@ -87,6 +93,25 @@ python deploy/upload.py --host 1.2.3.4 --user root --key C:\Users\你\.ssh\id_rs
 ```
 
 默认端口：Web 8080、MQTT 1883、EMQX 18083。域名 + HTTPS 见 `deploy/nginx.conf`。
+
+## 已部署环境
+
+| 项 | 值 |
+|---|---|
+| 服务器 | 腾讯云轻量 2C2G / 40 GB SSD / 3 Mbps（Ubuntu 22.04） |
+| 访问地址 | http://159.75.135.168:8080 |
+| 容器 | kunes-pg / kunes-emqx / kunes-init / kunes-web / kunes-ingest / kunes-sim |
+| 代码目录 | `/opt/kunes` |
+| 端口 | 8080 Web（1883 MQTT、18083 EMQX 需在防火墙单独放行） |
+
+常用运维命令：
+
+```bash
+sudo docker ps                                  # 查看服务
+sudo docker logs kunes-web --tail 50            # Web 日志
+sudo docker exec kunes-pg psql -U postgres -d hydro -c '\dt hydro.*'
+cd /opt/kunes && sudo docker compose -f docker-compose.prod.yml --profile demo up -d --build
+```
 
 ## 和风天气配置
 
