@@ -45,7 +45,7 @@
   <h3>测站台账 <small id="s-count"></small></h3>
   <div class="table-wrap" style="max-height:calc(100vh - 470px)">
     <table>
-      <thead><tr><th>站码</th><th>名称</th><th>类型</th><th>子流域</th><th>经度</th><th>纬度</th><th>状态</th><th>最近数据</th><th>注册人</th></tr></thead>
+      <thead><tr><th>站码</th><th>名称</th><th>类型</th><th>子流域</th><th>经度</th><th>纬度</th><th>通信</th><th>状态</th><th>最近数据</th><th>注册人</th><th>操作</th></tr></thead>
       <tbody id="s-body"></tbody>
     </table>
   </div>
@@ -58,13 +58,22 @@ const TYPE = { rain: '雨量站', flow: '流量站', level: '水位站', quality
 
 async function loadStations() {
   const rows = await api('/api/stations');
+  const admin = {{ 'true' if session.get('role') == 'admin' else 'false' }};
   renderRows($('#s-body'), rows, [
     r => r.station, r => r.name, r => TYPE[r.type] || r.type, r => r.subbasin || '-',
     r => r.lon !== null ? r.lon.toFixed(5) : '-', r => r.lat !== null ? r.lat.toFixed(5) : '-',
+    r => r.comm || '-',
     r => r.registered ? '<span class="tag">已注册</span>' : '<span class="tag err">待确认</span>',
-    r => r.last_seen, r => r.created_by
+    r => r.last_seen, r => r.created_by,
+    r => admin ? `<button class="ghost btn-sm" onclick="delStation('${r.station}')" style="width:72px">删除</button>` : '-'
   ]);
   $('#s-count').textContent = rows.length + ' 个测站';
+}
+
+async function delStation(code) {
+  if (!confirm('确认删除测站 ' + code + ' 及其全部观测数据？此操作不可恢复。')) return;
+  const r = await fetch('/api/stations/' + code, { method: 'DELETE' }).then(x => x.json());
+  if (r.ok) loadStations(); else alert(r.error || '删除失败');
 }
 
 initPicker((lon, lat) => {

@@ -69,8 +69,10 @@ async function showDetail(code) {
           <th>子流域</th><td>${d.subbasin || '-'}</td></tr>
       <tr><th>经纬度</th><td>${d.lon !== null ? d.lon.toFixed(5) : '-'}°E, ${d.lat !== null ? d.lat.toFixed(5) : '-'}°N</td>
           <th>高程</th><td>${d.elev !== null ? d.elev + ' m' : '-'}</td></tr>
-      <tr><th>安装日期</th><td>${d.install_date}</td><th>最近数据</th><td>${d.last_seen}</td></tr>
+      <tr><th>安装日期</th><td>${d.install_date}</td><th>通信方式</th><td>${d.comm || '-'}</td></tr>
+        <tr><th>最近数据</th><td>${d.last_seen}</td><th>状态</th><td>${d.status === 'online' ? '在线' : '离线'}</td></tr>
       <tr><th>仪器清单</th><td colspan="3">${d.instruments}</td></tr>
+        <tr><th>选型依据</th><td colspan="3" style="line-height:1.9">${d.selection || '-'}</td></tr>
       <tr><th>最新观测</th><td colspan="3">${vals}</td></tr>
       <tr><th>告警记录</th><td colspan="3">${alarms}</td></tr>
     </table>`;

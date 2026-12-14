@@ -69,6 +69,28 @@
 </div>
 
 <div class="card" style="margin-top:14px">
+  <h3>断点续传演示 <small>模拟网络中断 → 本地缓存 → 恢复后补传</small></h3>
+  <div class="row-actions">
+    <button id="pause-btn" style="width:170px">模拟断网 30 秒</button>
+    <span class="badge" id="pause-msg">-</span>
+  </div>
+  <div class="grid" style="grid-template-columns:repeat(3,1fr);gap:14px;margin-top:12px">
+    <div class="w-item"><div class="w-name">当前状态</div><div class="w-val" id="rt-state">-</div></div>
+    <div class="w-item"><div class="w-name">已缓存报文</div><div class="w-val" id="rt-buf">-</div></div>
+    <div class="w-item"><div class="w-name">暂停到</div><div class="w-val" id="rt-until">-</div></div>
+  </div>
+  <div class="table-wrap" style="margin-top:12px">
+    <table>
+      <thead><tr><th>恢复时间</th><th>缓存条数</th><th>补传条数</th><th>说明</th></tr></thead>
+      <tbody id="rt-body"></tbody>
+    </table>
+  </div>
+  <div class="badge" style="margin-top:8px">
+    原理：模拟器停止上报并把报文暂存在本地，恢复后按原顺序补发；Web 侧看到 24h 报文不丢、时间戳仍为中断期间。
+  </div>
+</div>
+
+<div class="card" style="margin-top:14px">
   <h3>最近 20 条报文 <small>实时滚动</small></h3>
   <div class="table-wrap">
     <table>
@@ -159,8 +181,30 @@ async function loadInfo() {
   }
 }
 
-loadMqtt(); loadStatus(); loadInfo();
+async function loadRetransmit() {
+  try {
+    const r = await api('/api/mqtt/retransmit');
+    $('#rt-state').textContent = r.paused ? '断网缓存中' : '正常上报';
+    $('#rt-state').style.color = r.paused ? '#ffb020' : '#38f0d0';
+    $('#rt-buf').innerHTML = r.buffered + '<span class="unit">条</span>';
+    $('#rt-until').textContent = r.paused ? r.paused_until : '-';
+    renderRows($('#rt-body'), r.logs || [], [
+      l => l.ts, l => l.buffered, l => l.flushed, l => l.note || '-'
+    ]);
+  } catch (e) {}
+}
+$('#pause-btn').onclick = async () => {
+  const r = await fetch('/api/mqtt/pause', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seconds: 30 })
+  }).then(x => x.json());
+  $('#pause-msg').textContent = r.ok ? ('已暂停 ' + r.seconds + ' 秒，模拟断网') : (r.error || '失败');
+  $('#pause-msg').style.color = r.ok ? '#38f0d0' : '#ff5470';
+  loadRetransmit();
+};
+
+loadMqtt(); loadStatus(); loadInfo(); loadRetransmit();
 setInterval(loadMqtt, 10000);
+setInterval(loadRetransmit, 3000);
 setInterval(loadStatus, 15000);
 </script>
 {% endblock %}

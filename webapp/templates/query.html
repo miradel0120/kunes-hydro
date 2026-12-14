@@ -121,6 +121,16 @@ $('#q-excel').onclick = async () => {
   a.download = '查询结果.xls';
   a.click();
 };
+async function loadQuality() {
+  try {
+    const q = await api('/api/quality/summary');
+    $('#q-total').textContent = q.total;
+    $('#q-ok').textContent = q.ok;
+    $('#q-suspect').textContent = q.suspect;
+    $('#q-missing').textContent = q.missing;
+  } catch (e) {}
+}
+loadQuality();
 initFilters().then(runQuery);
 </script>
 {% endblock %}
