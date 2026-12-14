@@ -109,6 +109,7 @@ services:
       MQTT_PORT: "1883"
       MQTT_USER: center
       MQTT_PASS: ${CENTER_PASSWORD:-Center@2026}
+      BACKFILL_DAYS: "0"
       TZ: Asia/Shanghai
     command: ["python", "simulator/keepalive.py"]
 

@@ -170,6 +170,12 @@ def map_page():
     return render_template("map.html", page="map")
 
 
+@app.route("/schema")
+@login_required
+def schema_page():
+    return render_template("schema.html", page="schema")
+
+
 @app.route("/mqtt")
 @login_required
 def mqtt_page():
@@ -340,7 +346,7 @@ def api_weather():
 @app.route("/api/realtime")
 @login_required
 def api_realtime():
-    rows = query("""select d.station, d.name, d.dev_type, d.status, d.last_seen, d.instruments, d.install_date,
+    rows = query("""select d.station, d.name, d.dev_type, d.sub_type, d.status, d.last_seen, d.instruments, d.install_date, d.selection, d.comm,
                            jsonb_object_agg(p.element, p.value) filter (where p.element is not null) as vals,
                            max(p.ts) as ts,
                            exists(select 1 from hydro.alarm a where a.station=d.station
@@ -349,14 +355,16 @@ def api_realtime():
                     left join hydro.production p on p.station=d.station
                          and p.ts > now() - interval '6 hours'
                     where d.registered
-                    group by d.station, d.name, d.dev_type, d.status, d.last_seen, d.instruments, d.install_date
+                    group by d.station, d.name, d.dev_type, d.sub_type, d.status, d.last_seen, d.instruments, d.install_date, d.selection, d.comm
                     order by d.station""")
     out = []
     for r in rows:
         online = bool(r["last_seen"]) and (datetime.now(CST) - r["last_seen"]).total_seconds() < 3600
         out.append({
             "station": r["station"], "name": r["name"], "type": r["dev_type"],
+            "sub_type": r["sub_type"] or "",
             "status": "online" if online else "offline",
+            "selection": r["selection"] or "-", "comm": r["comm"] or "-",
             "alarm": bool(r["has_alarm"]),
             "instruments": r["instruments"] or "-",
             "install_date": r["install_date"].strftime("%Y-%m-%d") if r["install_date"] else "-",
@@ -424,7 +432,7 @@ def api_stations():
     if request.method == "GET":
         rows = query("""select station, name, dev_type, sub_type, subbasin, lon, lat, elev_m,
                                registered, status, last_seen, created_by, created_at,
-                               instruments, install_date,
+                               instruments, install_date, selection, comm,
                                exists(select 1 from hydro.alarm a where a.station=d.station
                                       and a.ts > now() - interval '10 minutes') as has_alarm
                         from hydro.device d where registered order by station""")
@@ -439,6 +447,8 @@ def api_stations():
             "created_by": r["created_by"] or "-",
             "instruments": r["instruments"] or "-",
             "install_date": r["install_date"].strftime("%Y-%m-%d") if r["install_date"] else "-",
+            "selection": r["selection"] or "-",
+            "comm": r["comm"] or "-",
             "alarm": bool(r["has_alarm"]),
         } for r in rows])
 
@@ -802,6 +812,8 @@ def api_station(code):
         "elev": float(d["elev_m"]) if d["elev_m"] is not None else None,
         "instruments": d["instruments"] or "-",
         "install_date": d["install_date"].strftime("%Y-%m-%d") if d["install_date"] else "-",
+        "selection": d.get("selection") or "-",
+        "comm": d.get("comm") or "-",
         "status": d["status"],
         "last_seen": d["last_seen"].strftime("%Y-%m-%d %H:%M") if d["last_seen"] else "-",
         "values": [{"element": v["element"], "value": round(float(v["value"]), 3),
@@ -810,6 +822,143 @@ def api_station(code):
                     "level": a["level"], "value": round(float(a["value"]), 3) if a["value"] is not None else None}
                    for a in alarms],
     })
+
+
+@app.route("/api/stations/<code>", methods=["DELETE"])
+@login_required
+def api_station_delete(code):
+    """删除测站及其观测数据（仅管理员）"""
+    if session.get("role") != "admin":
+        return jsonify({"ok": False, "error": "仅管理员可删除"}), 403
+    code = code.upper()
+    if not query("select 1 from hydro.device where station=%s", (code,), one=True):
+        return jsonify({"ok": False, "error": "测站不存在"}), 404
+    with get_db().cursor() as cur:
+        cur.execute("delete from hydro.alarm where station=%s", (code,))
+        cur.execute("delete from hydro.production where station=%s", (code,))
+        cur.execute("delete from hydro.raw_message where station=%s", (code,))
+        cur.execute("delete from hydro.reject_log where station=%s", (code,))
+        cur.execute("delete from hydro.device where station=%s", (code,))
+    return jsonify({"ok": True})
+
+
+@app.route("/api/users/<username>", methods=["DELETE"])
+@login_required
+def api_user_delete(username):
+    if session.get("role") != "admin":
+        return jsonify({"ok": False, "error": "仅管理员可删除"}), 403
+    if username == session.get("user"):
+        return jsonify({"ok": False, "error": "不能删除当前登录账号"}), 400
+    if not query("select 1 from hydro.app_user where username=%s", (username,), one=True):
+        return jsonify({"ok": False, "error": "用户不存在"}), 404
+    execute("delete from hydro.app_user where username=%s", (username,))
+    return jsonify({"ok": True})
+
+
+@app.route("/api/mqtt/pause", methods=["POST"])
+@login_required
+def api_mqtt_pause():
+    """断点续传演示：让模拟器暂停上报 N 秒（缓存），恢复后补传"""
+    if session.get("role") not in ("admin", "operator"):
+        return jsonify({"ok": False, "error": "仅管理员/操作员可操作"}), 403
+    body = request.get_json(silent=True) or {}
+    sec = int(body.get("seconds") or 30)
+    sec = max(5, min(600, sec))
+    execute("""update hydro.sim_control
+               set paused_until = now() + (%s || ' seconds')::interval, buffered = 0, updated_at = now()
+               where id = 1""", (sec,))
+    return jsonify({"ok": True, "seconds": sec})
+
+
+@app.route("/api/mqtt/retransmit")
+@login_required
+def api_mqtt_retransmit():
+    row = query("select paused_until, buffered, updated_at from hydro.sim_control where id=1", one=True) or {}
+    paused_until = row.get("paused_until")
+    paused = bool(paused_until) and paused_until > datetime.now(CST)
+    logs = query("""select ts, buffered, flushed, note from hydro.retransmit_log
+                    order by id desc limit 10""")
+    return jsonify({
+        "paused": paused,
+        "paused_until": paused_until.strftime("%H:%M:%S") if paused_until else "-",
+        "buffered": int(row.get("buffered") or 0),
+        "logs": [{"ts": l["ts"].strftime("%m-%d %H:%M:%S"), "buffered": int(l["buffered"]),
+                  "flushed": int(l["flushed"]), "note": l["note"] or ""} for l in logs],
+    })
+
+
+@app.route("/api/schema")
+@login_required
+def api_schema():
+    """数据库表结构（供网页展示）"""
+    tabs = query("""select table_name from information_schema.tables
+                    where table_schema='hydro' and table_type='BASE TABLE' order by table_name""")
+    out = []
+    for t in tabs:
+        name = t["table_name"]
+        cols = query("""select column_name, data_type, character_maximum_length, is_nullable, column_default
+                        from information_schema.columns
+                        where table_schema='hydro' and table_name=%s order by ordinal_position""", (name,))
+        cnt = query("select count(*) c from hydro.%s" % name, one=True)["c"]
+        out.append({"table": name, "rows": int(cnt), "columns": [
+            {"name": c["column_name"], "type": c["data_type"] +
+             (("(%s)" % c["character_maximum_length"]) if c["character_maximum_length"] else ""),
+             "nullable": c["is_nullable"], "default": c["column_default"] or ""} for c in cols]})
+    rels = [
+        ("device", "station", "production", "station"),
+        ("device", "station", "raw_message", "station"),
+        ("device", "station", "alarm", "station"),
+        ("device", "station", "reject_log", "station"),
+        ("element", "code", "production", "element"),
+        ("element", "code", "alarm", "element"),
+        ("element", "code", "alarm_rule", "element"),
+        ("production", "id", "—", "—"),
+    ]
+    return jsonify({"tables": out, "relations": rels})
+
+
+@app.route("/api/quality/summary")
+@login_required
+def api_quality_summary():
+    q = query("""select
+        count(*) total,
+        count(*) filter (where quality = 1) ok,
+        count(*) filter (where quality = 2) suspect,
+        count(*) filter (where quality = 3) missing
+        from hydro.production where ts > now() - interval '24 hours'""", one=True)
+    bad = query("""select station, element, value, quality, ts from hydro.production
+                   where quality <> 1 and ts > now() - interval '7 days'
+                   order by ts desc limit 20""")
+    offline = query("""select station, name, last_seen from hydro.device
+                       where not registered = false
+                         and (last_seen is null or last_seen < now() - interval '1 hour')
+                       order by station""")
+    return jsonify({
+        "total": int(q["total"]), "ok": int(q["ok"]), "suspect": int(q["suspect"]), "missing": int(q["missing"]),
+        "bad": [{"station": b["station"], "element": b["element"], "value": round(float(b["value"]), 3),
+                 "quality": int(b["quality"]), "ts": b["ts"].strftime("%m-%d %H:%M")} for b in bad],
+        "offline": [{"station": o["station"], "name": o["name"],
+                     "last_seen": o["last_seen"].strftime("%m-%d %H:%M") if o["last_seen"] else "-"} for o in offline],
+    })
+
+
+@app.route("/api/alarms/trend")
+@login_required
+def api_alarms_trend():
+    days = max(1, min(30, int(request.args.get("days", 7))))
+    rows = query("""select to_char(ts, 'MM-DD') d, level, count(*) n from hydro.alarm
+                    where ts > now() - (%s || ' days')::interval group by 1,2 order by 1""", (days,))
+    series = {"1": [], "2": [], "3": [], "4": []}
+    seen = []
+    for r in rows:
+        if r["d"] not in seen:
+            seen.append(r["d"])
+    seen.sort()
+    for d in seen:
+        for lv in ("1", "2", "3", "4"):
+            n = sum(int(r["n"]) for r in rows if r["d"] == d and str(r["level"]) == lv)
+            series[lv].append([d, n])
+    return jsonify({"days": days, "series": series})
 
 
 @app.route("/api/map/bounds")

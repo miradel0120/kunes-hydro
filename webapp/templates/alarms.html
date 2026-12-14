@@ -26,6 +26,11 @@
 </div>
 
 <div class="card" style="margin-top:16px">
+  <h3>近 7 天告警趋势 <small>按天 · 蓝 / 黄 / 橙 / 红</small></h3>
+  <div class="chart" id="al-trend" style="height:260px"></div>
+</div>
+
+<div class="card" style="margin-top:16px">
   <h3>预警列表 <small id="al-time">-</small></h3>
   <div class="table-wrap" style="max-height:320px">
     <table>
@@ -107,7 +112,16 @@ $('#rule-save').onclick = async () => {
   if (res.ok) loadRules();
 };
 
-loadAlarms(); loadRules();
+async function loadTrend() {
+  const t = await api('/api/alarms/trend?days=7');
+  const series = {};
+  const names = { 1: '蓝色', 2: '黄色', 3: '橙色', 4: '红色' };
+  ['1', '2', '3', '4'].forEach(lv => { if ((t.series[lv] || []).some(p => p[1] > 0)) series[names[lv]] = t.series[lv]; });
+  if (!Object.keys(series).length) { $('#al-trend').innerHTML = '<div class="empty">近 7 天无告警</div>'; return; }
+  lineChart($('#al-trend'), series);
+}
+
+loadAlarms(); loadRules(); loadTrend();
 setInterval(loadAlarms, 15000);
 </script>
 {% endblock %}

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}数据库结构 · 巩乃斯河水文测报{% endblock %}
+{% block crumb %}数据库结构{% endblock %}
+{% block content %}
+<div class="card">
+  <h3>数据库结构 <small>PostgreSQL · schema: hydro · 实时取自 information_schema</small></h3>
+  <div class="badge" style="line-height:1.9">
+    共 <b id="sch-count">-</b> 张表；采制 8 张表的设计见 <code>docs/数据库结构表.xlsx</code>。
+    E-R 关系：device 1 ─ n production / raw_message / alarm；element 1 ─ n production / alarm / alarm_rule。
+  </div>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <h3>表间关系（E-R）</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>主表</th><th>主键</th><th>从表</th><th>外键</th></tr></thead>
+      <tbody id="er-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<div id="sch-tables" style="margin-top:16px"></div>
+{% endblock %}
+
+{% block script %}
+<script>
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
+async function loadSchema() {
+  const d = await api('/api/schema');
+  $('#sch-count').textContent = d.tables.length;
+  renderRows($('#er-body'), d.relations || [], [
+    r => esc(r[0]), r => '<span class="mono">' + esc(r[1]) + '</span>',
+    r => esc(r[2]), r => '<span class="mono">' + esc(r[3]) + '</span>'
+  ]);
+  $('#sch-tables').innerHTML = d.tables.map(t => `
+    <div class="card" style="margin-bottom:14px">
+      <h3>${esc(t.table)} <small>${t.rows} 行 · ${t.columns.length} 列</small></h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>字段</th><th>类型</th><th>可空</th><th>默认</th></tr></thead>
+          <tbody>
+            ${t.columns.map(c => `<tr>
+              <td><span class="mono">${esc(c.name)}</span></td>
+              <td>${esc(c.type)}</td>
+              <td>${c.nullable === 'YES' ? '是' : '否'}</td>
+              <td>${esc(c.default || '-')}</td></tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>`).join('');
+}
+loadSchema();
+</script>
+{% endblock %}

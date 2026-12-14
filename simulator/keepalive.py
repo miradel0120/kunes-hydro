@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""演示数据源：按“时间的函数”生成各站观测，定时上报；
-启动时自动补齐上次中断以来的历史（10 分钟一点，最多补 7 天），保证过程线连续、不出现空窗。"""
+"""演示数据源：按“时间的函数”生成各站观测，定时上报。
+默认启动不补历史（BACKFILL_DAYS=0），只上报当前时刻的数据；需要补历史可设环境变量 BACKFILL_DAYS。"""
 import json
 import math
 import os
@@ -18,7 +18,7 @@ MQTT_USER = os.getenv("MQTT_USER", "center")
 MQTT_PASS = os.getenv("MQTT_PASS", "Center@2026")
 PG_DSN = os.getenv("PG_DSN", "host=127.0.0.1 port=5432 dbname=hydro user=hydro_app password=Hydro@2026")
 INTERVAL = int(os.getenv("INTERVAL", "30"))
-BACKFILL_DAYS = int(os.getenv("BACKFILL_DAYS", "2"))
+BACKFILL_DAYS = int(os.getenv("BACKFILL_DAYS", "0"))   # 0 = 启动不补历史，只保留最新数据
 
 RATIO = {"G05": 0.21, "G04": 0.24, "G03": 0.36, "G02": 0.38, "G01": 0.51, "C01": 1.00}
 
@@ -111,8 +111,33 @@ def main():
 
     seq = int(time.time()) % 100000
     i = 0
+    buffered = []                 # 断网期间缓存待发的报文
+    pause_until = None
+    last_poll = 0.0
+
+    def read_control():
+        """读 sim_control：暂停到什么时候"""
+        try:
+            with conn.cursor() as cur:
+                cur.execute("select paused_until from hydro.sim_control where id=1")
+                row = cur.fetchone()
+                return row[0] if row else None
+        except Exception:
+            return None
+
+    def publish_all(items):
+        for topic, payload in items:
+            client.publish(topic, payload, qos=1)
+
     while True:
         ts = datetime.now(CST).replace(microsecond=0)
+        now = time.time()
+        if now - last_poll > 5:                 # 每 5 s 看一次控制表
+            pause_until = read_control()
+            last_poll = now
+        paused = bool(pause_until) and pause_until > ts
+
+        batch = []
         for station, dev_type in devices:
             data = build(dev_type, ts, station)
             if not data:
@@ -121,11 +146,35 @@ def main():
             payload = {"ver": "1.0", "station": station, "type": dev_type,
                        "time": ts.strftime("%Y-%m-%d %H:%M:%S"), "seq": seq,
                        "data": data, "battery": 12.6, "signal": 22}
-            client.publish("hydro/kunes/%s/data" % station, json.dumps(payload, ensure_ascii=False), qos=1)
-            time.sleep(0.02)
+            batch.append(("hydro/kunes/%s/data" % station, json.dumps(payload, ensure_ascii=False)))
+
+        if paused:
+            # 模拟断网：只缓存不发
+            buffered.extend(batch)
+            try:
+                with conn.cursor() as cur:
+                    cur.execute("update hydro.sim_control set buffered=%s, updated_at=now() where id=1",
+                                (len(buffered),))
+            except Exception:
+                pass
+        else:
+            if buffered:
+                # 网络恢复：先把缓存的报文补发，再发当前批次
+                publish_all(buffered)
+                n = len(buffered)
+                try:
+                    with conn.cursor() as cur:
+                        cur.execute("insert into hydro.retransmit_log (buffered, flushed, note) values (%s,%s,%s)",
+                                    (n, n, "网络恢复，补传缓存报文"))
+                        cur.execute("update hydro.sim_control set buffered=0, updated_at=now() where id=1")
+                except Exception:
+                    pass
+                buffered = []
+            publish_all(batch)
+
         i += 1
         if i % 20 == 0:
-            print("[keepalive] %s ok" % ts.strftime("%H:%M:%S"), flush=True)
+            print("[keepalive] %s ok buffered=%d" % (ts.strftime("%H:%M:%S"), len(buffered)), flush=True)
         time.sleep(INTERVAL)
 
 

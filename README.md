@@ -4,6 +4,12 @@
 
 ![驾驶舱](screenshots/13_驾驶舱_和风天气实况.png)
 
+## 在线演示
+
+**http://159.75.135.168:8080**（腾讯云轻量服务器 · Ubuntu 22.04 · Docker 部署）
+
+账号：`admin / admin123`（登录后可在「用户管理 → 修改我的密码」修改）
+
 ## 项目概况
 
 | 项 | 数值 |
@@ -23,11 +29,11 @@
 | 驾驶舱 | 5 张指标卡、站点状态条、24 h 雨量柱状图、干流流量过程线（6 站）、和风天气实况 + 3 天预报 |
 | 流域一张图 | Leaflet 在线卫星/本地影像/地形晕渲，子流域配色与面积标注**与 QGIS 工程一致**，叠加河网、边界与 39 个站 |
 | 实时监控 | 子菜单：**列表版**（最新值、仪器清单、在线状态）/ **地图版**（行政图 ⇄ 卫星图切换，按状态或站类着色） |
-| 查询系统 | 多站 + 要素 + 时段组合查询，曲线与表格，导出 CSV/Excel |
-| 预警管理 | 蓝/黄/橙/红四级预警、24 h 统计、阈值在线配置 |
-| 测站管理 | 测站台账 + 新站注册（地图拾取经纬度） |
-| 用户管理 | 用户与角色（admin / operator / viewer） |
-| MQTT 服务 | Broker 状态、连通性、入库统计，内嵌 EMQX 管理台 |
+| 查询系统 | 多站 + 要素 + 时段组合查询，曲线与表格，导出 CSV/Excel；另含数据质量统计（正常/可疑/缺失） |
+| 预警管理 | 蓝/黄/橙/红四级预警、24 h 统计、近 7 天趋势图、阈值在线配置 |
+| 测站管理 | 测站台账 + 新站注册（地图拾取经纬度）+ 删除；含仪器清单、安装日期、通信方式 |
+| 用户管理 | 用户与角色（admin / operator / viewer）、修改我的密码、管理员重置密码 |
+| MQTT 数据 | 在线连接、活跃主题、24 h 报文量、报文速率（近 2 h）、主题分布、最近 20 条报文；通道状态分四项；含断点续传演示（模拟断网 30 s） |
 
 ![一张图](screenshots/11_一张图_子流域同QGIS.png)
 
@@ -46,7 +52,7 @@
 kunes_iot/
 ├─ db/               建库 SQL（01_schema / 02_devices / 03_app / 04_web2 / 05_views）
 ├─ bridge/           MQTT → PostgreSQL 入库程序（注册制，未注册丢弃）
-├─ simulator/        演示数据源（按时间函数生成，启动自动补齐历史）
+├─ simulator/        演示数据源（按时间函数生成；默认不补历史，只上报最新数据，BACKFILL_DAYS 可调）
 ├─ webapp/           Flask 平台（模板、静态资源、API、和风天气）
 ├─ deploy/           部署脚本（deploy.sh / upload.py / nginx.conf）
 ├─ docs/             设计报告、程序设计、数据库结构表等
@@ -87,6 +93,25 @@ python deploy/upload.py --host 1.2.3.4 --user root --key C:\Users\你\.ssh\id_rs
 ```
 
 默认端口：Web 8080、MQTT 1883、EMQX 18083。域名 + HTTPS 见 `deploy/nginx.conf`。
+
+## 已部署环境
+
+| 项 | 值 |
+|---|---|
+| 服务器 | 腾讯云轻量 2C2G / 40 GB SSD / 3 Mbps（Ubuntu 22.04） |
+| 访问地址 | http://159.75.135.168:8080 |
+| 容器 | kunes-pg / kunes-emqx / kunes-init / kunes-web / kunes-ingest / kunes-sim |
+| 代码目录 | `/opt/kunes` |
+| 端口 | 8080 Web（1883 MQTT、18083 EMQX 需在防火墙单独放行） |
+
+常用运维命令：
+
+```bash
+sudo docker ps                                  # 查看服务
+sudo docker logs kunes-web --tail 50            # Web 日志
+sudo docker exec kunes-pg psql -U postgres -d hydro -c '\dt hydro.*'
+cd /opt/kunes && sudo docker compose -f docker-compose.prod.yml --profile demo up -d --build
+```
 
 ## 和风天气配置
 
