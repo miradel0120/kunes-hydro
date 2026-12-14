@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""演示数据源：按“时间的函数”生成各站观测，定时上报；
-启动时自动补齐上次中断以来的历史（10 分钟一点，最多补 7 天），保证过程线连续、不出现空窗。"""
+"""演示数据源：按“时间的函数”生成各站观测，定时上报。
+默认启动不补历史（BACKFILL_DAYS=0），只上报当前时刻的数据；需要补历史可设环境变量 BACKFILL_DAYS。"""
 import json
 import math
 import os
@@ -18,7 +18,7 @@ MQTT_USER = os.getenv("MQTT_USER", "center")
 MQTT_PASS = os.getenv("MQTT_PASS", "Center@2026")
 PG_DSN = os.getenv("PG_DSN", "host=127.0.0.1 port=5432 dbname=hydro user=hydro_app password=Hydro@2026")
 INTERVAL = int(os.getenv("INTERVAL", "30"))
-BACKFILL_DAYS = int(os.getenv("BACKFILL_DAYS", "2"))
+BACKFILL_DAYS = int(os.getenv("BACKFILL_DAYS", "0"))   # 0 = 启动不补历史，只保留最新数据
 
 RATIO = {"G05": 0.21, "G04": 0.24, "G03": 0.36, "G02": 0.38, "G01": 0.51, "C01": 1.00}
 

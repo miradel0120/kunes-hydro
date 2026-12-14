@@ -52,7 +52,7 @@
 kunes_iot/
 ├─ db/               建库 SQL（01_schema / 02_devices / 03_app / 04_web2 / 05_views）
 ├─ bridge/           MQTT → PostgreSQL 入库程序（注册制，未注册丢弃）
-├─ simulator/        演示数据源（按时间函数生成，启动自动补齐历史）
+├─ simulator/        演示数据源（按时间函数生成；默认不补历史，只上报最新数据，BACKFILL_DAYS 可调）
 ├─ webapp/           Flask 平台（模板、静态资源、API、和风天气）
 ├─ deploy/           部署脚本（deploy.sh / upload.py / nginx.conf）
 ├─ docs/             设计报告、程序设计、数据库结构表等
