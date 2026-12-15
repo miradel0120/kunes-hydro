@@ -109,7 +109,7 @@ line(ax, [82, 82], [57, 76.5])
 ax.text(83.6, 41.5, "1", fontsize=8, ha="center", va="center", zorder=5)
 ax.text(83.6, 72.5, "n", fontsize=8, ha="center", va="center", zorder=5)
 
-ax.text(3, 4, "注：矩形为实体，菱形为联系，连线旁的 1、n 表示一对多；各实体属性见表 19—表 24。",
+ax.text(3, 4, "注：矩形为实体，菱形为联系，连线旁的 1、n 表示一对多；各实体属性见表 17—表 22。",
         fontsize=8, ha="left", va="center", fontfamily="SimSun")
 fig.tight_layout(pad=0.2)
 fig.savefig(os.path.join(OUT, "fig_er3.png"), facecolor="white")
