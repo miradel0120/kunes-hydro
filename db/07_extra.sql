@@ -5,10 +5,7 @@ ALTER TABLE hydro.device ADD COLUMN IF NOT EXISTS selection text;
 ALTER TABLE hydro.device ADD COLUMN IF NOT EXISTS comm varchar(32);
 
 UPDATE hydro.device SET comm = CASE
-    WHEN station = 'C01' THEN '4G + 北斗'
-    WHEN station LIKE 'R%' THEN '4G / 北斗'
-    WHEN station LIKE 'F0%' AND station BETWEEN 'F01' AND 'F08' THEN '4G / 北斗'
-    WHEN station LIKE 'F%' THEN '4G'
+    WHEN station IN ('C01','R01','R02','R03','R04','R05','F01','F02','F05','M02') THEN '4G + 北斗'
     ELSE '4G' END
 WHERE comm IS NULL;
 
