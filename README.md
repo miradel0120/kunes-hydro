@@ -132,7 +132,7 @@ cd /opt/kunes && sudo docker compose -f docker-compose.prod.yml --profile demo u
 
 ## 文档
 
-- `docs/巩乃斯河上游流域_最终设计报告.docx` / `.pdf`（53 页，6 章 + 参考资料，图 1–16、表 1–27，文末附 2 张 A3 附图）
+- `docs/巩乃斯河上游流域_最终设计报告.docx` / `.pdf`（51 页，6 章 + 参考资料，图 1–16、表 1–27，文末附图 2 张缩为 A4 竖页）
 - `docs/程序设计.docx`、`docs/数据库结构表.xlsx`
 - `docs/需求分析.docx`、`docs/遥测站点.docx`、`docs/数据传输.docx`
 - `docs/A3附图/`：A3 附图 1《项目分布地形图》（200 m 等高线）、A3 附图 2《遥测站点布置图》，各含 PDF + PNG
